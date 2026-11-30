@@ -8,6 +8,7 @@ const ACTIVE = ['queued', 'running', 'cancel_requested'];
 const STEP_EXAMPLE = {
   web_playwright: [{ action: 'goto', path: '/' }, { action: 'assert_text', selector: 'h1', contains: '' }],
   api_pytest: [{ action: 'request', method: 'GET', path: '/api/health', expected_status: 200 }],
+  desktop_plugin: [{ action: 'install' }, { action: 'run', path: 'Library/…/engine', args: ['--version'] }, { action: 'assert_exit', code: 0 }],
 };
 
 let session;
@@ -131,7 +132,7 @@ async function saveCase(e) {
     return;
   }
   if (!id || others.some((c) => c.id === id)) { $('case-error').textContent = t('case.err.id'); return; }
-  if (!adapter || adapter === 'desktop_plugin') { $('case-error').textContent = t('case.err.adapter'); return; }
+  if (!adapter) { $('case-error').textContent = t('case.err.adapter'); return; }
   const prev = editing >= 0 ? plan().cases[editing] : {};
   const c = {
     ...prev, id, title: $('c-title').value.trim(), target_id: tg.id, adapter, catalog_id: $('c-method').value,

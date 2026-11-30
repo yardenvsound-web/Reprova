@@ -3,10 +3,10 @@
 Operator console and local runner for a managed QA service.
 Spec documents (PRD, ARCHITECTURE, DESIGN, MILESTONES) live outside this public repo.
 
-**Current state: Milestone 2, Web and API test plan end to end** (built, waiting for the operator's
-check). Project Setup with Intake and Readiness, the methodology catalog, Test Plan & Run, the full
-queue (cancel, timeout, time budget), Keychain credential refs, secret/PII redaction, the Web
-(Playwright) and API (Pytest + httpx) adapters, and the first Dashboard.
+**Current state: Milestone 3, Desktop/Plugin test plan end to end** (approved 01.12.2026). Milestone 2 (approved 01.12.2026) brought Project Setup with Intake and Readiness, the methodology
+catalog, Test Plan & Run, the full queue, Keychain credential refs, secret/PII redaction, the Web and API
+adapters and the first Dashboard. Milestone 3 adds the Desktop/Plugin adapter (macOS installers, tested in
+a sandbox by the catalog methodologies), a demo Plugin, and a schema check on every result.
 
 > This repo is public. Never commit keys, passwords, client names, URLs or files.
 > Secrets live only in the macOS Keychain and in n8n Credentials.
@@ -20,9 +20,10 @@ plan.html                  Test Plan & Run
 login.html                 sign in
 assets/  i18n/             CSS, JS modules, EN/HE strings
 catalog/methodologies.json methodology catalog (F11)
-supabase/                  schema.sql, policies.sql, seed.sql, m2.sql (Milestone 2 migration)
+supabase/                  schema.sql, policies.sql, seed.sql, m2.sql and m3.sql (migrations)
 runner/                    Python runner (runs on the operator's Mac)
 fixtures/                  local demo targets with seeded defects, and the demo Test Plans
+fixtures/demo-plugin/      demo Plugin installer source (payload, scripts, build_pkg.py)
 tests/web/                 Node tests for Intake and Readiness
 n8n/                       exported workflows, without credentials
 ```
@@ -65,6 +66,61 @@ python -m reprova_runner set-secret webhook-secret   # same value as the n8n cre
 python -m reprova_runner check                # sign in, heartbeat, ping n8n
 python -m reprova_runner run                  # keep it running
 ```
+
+## Milestone 3 setup (once)
+1. **Supabase:** run `supabase/m3.sql` in the SQL editor. It gives *Demo Plugin* a draft Test Plan
+   (15 cases) and adds Regression and Performance to its test set (it resets them if run again).
+2. **Build the demo installer** (macOS `pkgbuild`; the `.pkg` is never committed):
+   ```bash
+   python3 fixtures/demo-plugin/build_pkg.py     # -> fixtures/demo-plugin/build/DemoPlugin-1.0.0.pkg + SHA256.txt
+   ```
+   The target `t-pkg` points at `fixtures/demo-plugin/`; the adapter takes the newest `.pkg` in that
+   folder or one level down. A relative location is resolved from the repo root.
+3. **Optional, client-name check:** list client names, one per line, in
+   `~/Library/Application Support/Reprova/denylist.txt` (outside the repo, on purpose). The runner tests
+   then fail if the adapter or the demo fixture mentions one of them.
+
+**How the Desktop/Plugin adapter tests an installer.** Nothing is installed on the Mac. Each attempt
+gets a sandbox in the run's work folder: the installer is expanded with `pkgutil --expand-full`, its
+payload is copied into `<sandbox>/root`, and its pre/postinstall scripts run as you, with `HOME` set
+to `<sandbox>/root/Users/tester`. Steps can only name paths inside the sandbox. A script that writes
+to absolute paths could still reach the Mac, so run only installers you are authorised to test, or use
+`{"action": "install", "scripts": false}`. Step reference: the top of
+`runner/reprova_runner/adapters/desktop_plugin.py`, and the hint under Steps in the case editor.
+
+## Milestone 3 walkthrough
+1. Projects › *Demo Plugin*: in Intake mark the requirements document, written approval and installer
+   Received (any dummy PDF for the uploads), and Save. Readiness becomes Ready.
+2. Test Plan: approve the plan, then **Run**. The results use the same six states as Web and API.
+
+| Case | Methodology | Expected state | Why |
+|---|---|---|---|
+| PLG-01 | Smoke | Passed | the engine reports version 1.0.0 |
+| PLG-02 | Install | Passed | SHA-256 matches `SHA256.txt` |
+| PLG-03 | Install | Failed | seeded: the installer is not signed |
+| PLG-04 | Install | Passed | plug-in, engine, uninstaller and user settings are in place |
+| PLG-05 | Install | Passed | uninstall `--dry-run` lists items and changes nothing |
+| PLG-06 | Install | Failed | seeded: uninstall leaves the user preference file behind (user files are kept) |
+| PLG-07 | Functional | Passed | files are grouped as audio, text and other |
+| PLG-08 | Functional | Failed | seeded: `intro.WAV` is not recognised as audio (case-sensitive extension) |
+| PLG-09, PLG-10 | Boundary | Passed | a 200-character file name; an empty folder |
+| PLG-11 | Negative | Passed | a folder that does not exist gets exit 2 and a clear message |
+| PLG-12 | Regression | Passed | three identical runs, input files unchanged |
+| PLG-13 | Performance | Passed | 200 files scanned within 3 s (timing) |
+| PLG-14 | Functional | Execution error | the case runs a program the installer does not contain: a test-definition problem |
+| PLG-15 | Install | Skipped | Gatekeeper / notarization, not selected in the plan |
+| any case, no `.pkg` at the location | | Blocked | the target is not there, which is not a failure |
+
+## Milestone 3 Definition of Done
+- [ ] A Test Plan built from the catalog (Smoke, Install, Functional, Boundary, Negative) runs to the end on the fixture.
+- [ ] Every result is checked against the `NormalizedTestResult` schema (`runner/reprova_runner/normalized_result.schema.json`);
+      one that does not match is stored as an execution error.
+- [ ] The adapter holds no fixed path, real client file name or client detail.
+- [ ] A crash of the adapter itself shows as `error` (execution error), not `failed`.
+
+Automated checks: `runner/tests/test_adapter_desktop_plugin.py` (the demo plan end to end, schema,
+crash and missing tool = error, hang = failed, missing installer = blocked, sandbox escape refused,
+real home untouched, no fixed paths, optional denylist).
 
 ## Milestone 2 setup (once)
 1. **Supabase:** run `supabase/m2.sql` in the SQL editor. It adds the Production-approval check and
@@ -125,6 +181,6 @@ demo targets) and `npm test` (Intake and Readiness).
 
 ## Tests
 ```bash
-cd runner && pytest -q     # runner (about 45 s: the adapter tests drive Chromium and pytest)
+cd runner && pytest -q     # runner (the adapter tests drive Chromium, pytest and pkgbuild)
 npm test                   # console logic (Node 20+)
 ```

@@ -1,4 +1,4 @@
-# Reprova runner (Milestones 1 and 2). Python 3.11 or 3.12 on macOS.
+# Reprova runner (Milestones 1 to 3). Python 3.11 or 3.12 on macOS.
 # After installing: python -m playwright install chromium
 supabase==2.33.0
 keyring==25.7.0

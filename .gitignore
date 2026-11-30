@@ -11,3 +11,6 @@ __pycache__/
 .DS_Store
 Reprova Work/
 .fuse_hidden*
+
+# demo plugin installer, built from fixtures/demo-plugin/payload
+fixtures/demo-plugin/build/

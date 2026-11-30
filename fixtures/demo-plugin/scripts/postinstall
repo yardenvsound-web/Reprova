@@ -1,0 +1,6 @@
+#!/bin/sh
+# Demo postinstall: writes a per-user preference file (the uninstaller should remove it later).
+prefs="$HOME/Library/Preferences"
+mkdir -p "$prefs"
+printf 'first_run=1\n' > "$prefs/com.example.demoplugin.plist"
+exit 0

@@ -28,7 +28,7 @@
      "engine": {}, "automated": false},
     {"id": "performance", "name": "Performance", "description": "Response and processing times against a budget.",
      "product_types": ["web", "api", "desktop_plugin"], "parts": ["performance", "engine"],
-     "engine": {}, "automated": true},
+     "engine": {"desktop_plugin": "desktop_plugin"}, "automated": true},
     {"id": "load", "name": "Load", "description": "Behaviour under many concurrent users (k6).",
      "product_types": ["web", "api"], "parts": ["performance"],
      "engine": {}, "automated": true},

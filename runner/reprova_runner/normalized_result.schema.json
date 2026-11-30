@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reprova/normalized_result.schema.json",
+  "title": "NormalizedTestResult",
+  "description": "One test case's result, the same for every adapter (stored in runs.results). An execution error (state error) always carries execution_error; no other state does.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["test_case_id", "target_id", "adapter", "access_mode", "state", "title", "expected", "actual",
+               "execution_error", "duration_ms", "started_at", "finished_at", "evidence", "attempts"],
+  "properties": {
+    "test_case_id": {"type": "string", "minLength": 1},
+    "target_id": {"type": "string"},
+    "adapter": {"type": "string"},
+    "access_mode": {"type": "string", "enum": ["black_box", "white_box"]},
+    "state": {"type": "string", "enum": ["passed", "failed", "error", "blocked", "skipped", "flaky"]},
+    "title": {"type": "string"},
+    "expected": {"type": "string"},
+    "actual": {"type": "string"},
+    "execution_error": {"type": "string"},
+    "duration_ms": {"type": "integer", "minimum": 0},
+    "started_at": {"type": "string"},
+    "finished_at": {"type": "string"},
+    "evidence": {"type": "array", "items": {"type": "string"}},
+    "attempts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["n", "state", "actual", "duration_ms"],
+        "properties": {
+          "n": {"type": "integer", "minimum": 1},
+          "state": {"type": "string", "enum": ["passed", "failed", "error", "blocked", "skipped", "flaky"]},
+          "actual": {"type": "string"},
+          "duration_ms": {"type": "integer", "minimum": 0}
+        }
+      }
+    }
+  }
+}

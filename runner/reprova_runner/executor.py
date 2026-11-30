@@ -7,7 +7,8 @@ Order of checks for every case:
   missing credential ref   -> blocked
   environment unreachable  -> blocked (never failed)
   otherwise the adapter runs it; a failed case is re-run (repro.py) and may become flaky.
-Everything that leaves the Mac goes through the Redactor first (F05).
+Everything that leaves the Mac goes through the Redactor first (F05), and every result is checked
+against the NormalizedTestResult schema: one that does not match is stored as an execution error.
 """
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ from .budget import Budget
 from .queue import Queue
 from .redact import Redactor
 from .repro import run_with_repro
-from .results import NormalizedTestResult, now_iso, summarize
+from .results import NormalizedTestResult, now_iso, summarize, validate_result
 
 log = logging.getLogger("reprova_runner.executor")
 
@@ -183,7 +184,16 @@ class Executor:
                 log.warning("evidence upload failed for %s: %s", name, exc)
         r.evidence = uploaded
         self.evidence_paths += uploaded
-        self.results.append(r.to_dict())
+        data = r.to_dict()
+        problems = validate_result(data)
+        if problems:  # a malformed result is our engine's fault, never the product's
+            log.error("result for %s does not match the schema: %s", data.get("test_case_id"), problems)
+            case = {"id": str(data.get("test_case_id") or "?"), "target_id": str(data.get("target_id") or ""),
+                    "adapter": str(data.get("adapter") or ""), "title": str(data.get("title") or ""),
+                    "expected": str(data.get("expected") or "")}
+            data = _error(case, None, "Result does not match NormalizedTestResult: " + "; ".join(problems[:3])).to_dict()
+            data["evidence"] = uploaded
+        self.results.append(data)
         self.q.progress(self.run_id, {"results": self.results, "summary": summarize(self.results),
                                       "evidence_paths": self.evidence_paths})
         self.q.beat()
