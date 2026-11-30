@@ -23,7 +23,8 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
 - Milestone 2 (Web and API test plan end to end): **approved by the operator on 01.12.2026.**
 - Milestone 3 (Desktop/Plugin test plan end to end): **approved by the operator on 01.12.2026** after a
   run from the UI (10 passed, 3 failed, 1 error, 1 skipped, as planned). Steps and the DoD are in `README.md`.
-- Milestone 4 needs the n8n triage workflow: it was missing from n8n on 01.12.2026 and is restored from `n8n/`.
+- n8n moved to the instance `mimog.app.n8n.cloud` on 01.12.2026 (the operator's choice); the triage workflow
+  was recreated there from `n8n/triage.json`. Milestone 4 builds on it.
 - Decisions taken with the operator for Milestone 2 (not spelled out in the spec):
   1. The runner reports which client `secret_refs` exist in the Keychain (names only) on its
      heartbeat row, in `runs.output`; Readiness reads it. Runner offline means "not checked".
@@ -54,8 +55,8 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
 ## Live services
 - Supabase project `reprova` (ref `wnqxqtbmadoetwwyceun`, eu-central-1). Users:
   operator (`app_metadata.role = admin`) and runner (`role = runner`).
-- n8n Cloud workflow "Reprova · triage (walking skeleton)", webhook path `reprova-triage`,
-  Header Auth `X-QA-Secret`.
+- n8n Cloud instance `mimog.app.n8n.cloud`, workflow "Reprova · triage (walking skeleton)", webhook path
+  `reprova-triage`, Header Auth `X-QA-Secret` (credential "Reprova webhook secret").
 - Site: GitHub Pages from `main` / root.
 
 ## Run and test

@@ -47,10 +47,13 @@ Done: project `reprova` (eu-central-1) exists, `schema.sql` and `policies.sql` a
 3. Open `https://<you>.github.io/<repo>/login.html` and sign in as the operator.
 
 ### 3. n8n (cloud instance)
-The workflow **Reprova · triage (walking skeleton)** already exists in the connected n8n instance
-(webhook path `reprova-triage`).
+The workflow **Reprova · triage (walking skeleton)** exists in the n8n instance `mimog.app.n8n.cloud`
+(webhook path `reprova-triage`; moved there on 01.12.2026). To recreate it elsewhere, import `n8n/triage.json`
+and change `n8n_triage_url` in `runner.json`.
 1. **Credentials > New > Header Auth**, name `Reprova webhook secret`,
-   header name `X-QA-Secret`, value: a long random string.
+   header name `X-QA-Secret`, value: the runner's webhook secret
+   (`security find-generic-password -s reprova -a webhook-secret -w`), or a new long random string that you
+   also store with `python -m reprova_runner set-secret webhook-secret`.
 2. Open the workflow, on the **Webhook triage** node set Authentication = **Header Auth** and pick that credential.
 3. **Publish / Activate** the workflow.
 
