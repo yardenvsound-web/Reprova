@@ -20,9 +20,24 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
 ## Status
 - Milestone 1 (Walking Skeleton): **done** on 17.11.2026, all Definition of Done checks passed. Login, Dashboard,
   Supabase schema/RLS/seed, runner queue + heartbeat, n8n triage webhook all verified end to end.
-- Next: **Milestone 2**, Web and API test plan end to end (F07, F49 Intake, F11, F08, F03, F04,
-  F05, F15, F16, F06). See `../Reprova/MILESTONES.md`. The PoC adapters to reuse are in
-  `../Reprova/Extras/QA_Suite_COMPLETE_STARTER_v0.1/qa_suite_poc/`.
+- Milestone 2 (Web and API test plan end to end): **approved by the operator on 01.12.2026.**
+- Milestone 3 (Desktop/Plugin test plan end to end): **approved by the operator on 01.12.2026** after a
+  run from the UI (10 passed, 3 failed, 1 error, 1 skipped, as planned). Steps and the DoD are in `README.md`.
+- n8n moved to the instance `mimog.app.n8n.cloud` on 01.12.2026 (the operator's choice); the triage workflow
+  was recreated there from `n8n/triage.json`. Milestone 4 builds on it.
+- Decisions taken with the operator for Milestone 2 (not spelled out in the spec):
+  1. The runner reports which client `secret_refs` exist in the Keychain (names only) on its
+     heartbeat row, in `runs.output`; Readiness reads it. Runner offline means "not checked".
+  2. A minimal re-run of failed cases (`budget.repro_attempts`) decides Flaky now. AI triage,
+     fingerprints and findings stay in Milestone 4.
+  3. Test case steps are edited by the operator in plan.html (PoC step format). Demo plans: `fixtures/demo_plans.json`.
+  4. SQL changes are files the operator runs by hand (`supabase/m2.sql`, `supabase/m3.sql`).
+- Decisions taken with the operator for Milestone 3:
+  1. Reprova's engines come from general QA methodologies so it can test any kind of software. The
+     operator's other QA projects are separate and are not a source of code or tests (spec updated 01.12.2026).
+  2. "timing" is the `assert_duration` step (Performance). Checks that need a DAW wait for F39 (Milestone 7).
+  3. A missing installer is `blocked` at run time; Readiness does not check the path.
+  4. Installers are only expanded into a per-attempt sandbox, never installed on the Mac.
 
 ## Rules
 - **Stop at the end of every Milestone** and wait for the operator's explicit approval.
@@ -40,8 +55,8 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
 ## Live services
 - Supabase project `reprova` (ref `wnqxqtbmadoetwwyceun`, eu-central-1). Users:
   operator (`app_metadata.role = admin`) and runner (`role = runner`).
-- n8n Cloud workflow "Reprova · triage (walking skeleton)", webhook path `reprova-triage`,
-  Header Auth `X-QA-Secret`.
+- n8n Cloud instance `mimog.app.n8n.cloud`, workflow "Reprova · triage (walking skeleton)", webhook path
+  `reprova-triage`, Header Auth `X-QA-Secret` (credential "Reprova webhook secret").
 - Site: GitHub Pages from `main` / root.
 
 ## Run and test

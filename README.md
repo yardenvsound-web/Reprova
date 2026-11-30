@@ -3,8 +3,10 @@
 Operator console and local runner for a managed QA service.
 Spec documents (PRD, ARCHITECTURE, DESIGN, MILESTONES) live outside this public repo.
 
-**Current state: Milestone 1, Walking Skeleton.** The browser, Supabase, the local runner
-and n8n are connected end to end. There are no product features yet.
+**Current state: Milestone 3, Desktop/Plugin test plan end to end** (approved 01.12.2026). Milestone 2 (approved 01.12.2026) brought Project Setup with Intake and Readiness, the methodology
+catalog, Test Plan & Run, the full queue, Keychain credential refs, secret/PII redaction, the Web and API
+adapters and the first Dashboard. Milestone 3 adds the Desktop/Plugin adapter (macOS installers, tested in
+a sandbox by the catalog methodologies), a demo Plugin, and a schema check on every result.
 
 > This repo is public. Never commit keys, passwords, client names, URLs or files.
 > Secrets live only in the macOS Keychain and in n8n Credentials.
@@ -12,10 +14,17 @@ and n8n are connected end to end. There are no product features yet.
 ## Layout
 
 ```
-index.html, login.html     GitHub Pages site (no build step)
+index.html                 Dashboard
+project.html               Projects list and Project Setup (Targets, Intake, Readiness)
+plan.html                  Test Plan & Run
+login.html                 sign in
 assets/  i18n/             CSS, JS modules, EN/HE strings
-supabase/                  schema.sql, policies.sql, seed.sql
+catalog/methodologies.json methodology catalog (F11)
+supabase/                  schema.sql, policies.sql, seed.sql, m2.sql and m3.sql (migrations)
 runner/                    Python runner (runs on the operator's Mac)
+fixtures/                  local demo targets with seeded defects, and the demo Test Plans
+fixtures/demo-plugin/      demo Plugin installer source (payload, scripts, build_pkg.py)
+tests/web/                 Node tests for Intake and Readiness
 n8n/                       exported workflows, without credentials
 ```
 
@@ -38,10 +47,13 @@ Done: project `reprova` (eu-central-1) exists, `schema.sql` and `policies.sql` a
 3. Open `https://<you>.github.io/<repo>/login.html` and sign in as the operator.
 
 ### 3. n8n (cloud instance)
-The workflow **Reprova · triage (walking skeleton)** already exists in the connected n8n instance
-(webhook path `reprova-triage`).
+The workflow **Reprova · triage (walking skeleton)** exists in the n8n instance `mimog.app.n8n.cloud`
+(webhook path `reprova-triage`; moved there on 01.12.2026). To recreate it elsewhere, import `n8n/triage.json`
+and change `n8n_triage_url` in `runner.json`.
 1. **Credentials > New > Header Auth**, name `Reprova webhook secret`,
-   header name `X-QA-Secret`, value: a long random string.
+   header name `X-QA-Secret`, value: the runner's webhook secret
+   (`security find-generic-password -s reprova -a webhook-secret -w`), or a new long random string that you
+   also store with `python -m reprova_runner set-secret webhook-secret`.
 2. Open the workflow, on the **Webhook triage** node set Authentication = **Header Auth** and pick that credential.
 3. **Publish / Activate** the workflow.
 
@@ -58,6 +70,108 @@ python -m reprova_runner check                # sign in, heartbeat, ping n8n
 python -m reprova_runner run                  # keep it running
 ```
 
+## Milestone 3 setup (once)
+1. **Supabase:** run `supabase/m3.sql` in the SQL editor. It gives *Demo Plugin* a draft Test Plan
+   (15 cases) and adds Regression and Performance to its test set (it resets them if run again).
+2. **Build the demo installer** (macOS `pkgbuild`; the `.pkg` is never committed):
+   ```bash
+   python3 fixtures/demo-plugin/build_pkg.py     # -> fixtures/demo-plugin/build/DemoPlugin-1.0.0.pkg + SHA256.txt
+   ```
+   The target `t-pkg` points at `fixtures/demo-plugin/`; the adapter takes the newest `.pkg` in that
+   folder or one level down. A relative location is resolved from the repo root.
+3. **Optional, client-name check:** list client names, one per line, in
+   `~/Library/Application Support/Reprova/denylist.txt` (outside the repo, on purpose). The runner tests
+   then fail if the adapter or the demo fixture mentions one of them.
+
+**How the Desktop/Plugin adapter tests an installer.** Nothing is installed on the Mac. Each attempt
+gets a sandbox in the run's work folder: the installer is expanded with `pkgutil --expand-full`, its
+payload is copied into `<sandbox>/root`, and its pre/postinstall scripts run as you, with `HOME` set
+to `<sandbox>/root/Users/tester`. Steps can only name paths inside the sandbox. A script that writes
+to absolute paths could still reach the Mac, so run only installers you are authorised to test, or use
+`{"action": "install", "scripts": false}`. Step reference: the top of
+`runner/reprova_runner/adapters/desktop_plugin.py`, and the hint under Steps in the case editor.
+
+## Milestone 3 walkthrough
+1. Projects › *Demo Plugin*: in Intake mark the requirements document, written approval and installer
+   Received (any dummy PDF for the uploads), and Save. Readiness becomes Ready.
+2. Test Plan: approve the plan, then **Run**. The results use the same six states as Web and API.
+
+| Case | Methodology | Expected state | Why |
+|---|---|---|---|
+| PLG-01 | Smoke | Passed | the engine reports version 1.0.0 |
+| PLG-02 | Install | Passed | SHA-256 matches `SHA256.txt` |
+| PLG-03 | Install | Failed | seeded: the installer is not signed |
+| PLG-04 | Install | Passed | plug-in, engine, uninstaller and user settings are in place |
+| PLG-05 | Install | Passed | uninstall `--dry-run` lists items and changes nothing |
+| PLG-06 | Install | Failed | seeded: uninstall leaves the user preference file behind (user files are kept) |
+| PLG-07 | Functional | Passed | files are grouped as audio, text and other |
+| PLG-08 | Functional | Failed | seeded: `intro.WAV` is not recognised as audio (case-sensitive extension) |
+| PLG-09, PLG-10 | Boundary | Passed | a 200-character file name; an empty folder |
+| PLG-11 | Negative | Passed | a folder that does not exist gets exit 2 and a clear message |
+| PLG-12 | Regression | Passed | three identical runs, input files unchanged |
+| PLG-13 | Performance | Passed | 200 files scanned within 3 s (timing) |
+| PLG-14 | Functional | Execution error | the case runs a program the installer does not contain: a test-definition problem |
+| PLG-15 | Install | Skipped | Gatekeeper / notarization, not selected in the plan |
+| any case, no `.pkg` at the location | | Blocked | the target is not there, which is not a failure |
+
+## Milestone 3 Definition of Done
+- [ ] A Test Plan built from the catalog (Smoke, Install, Functional, Boundary, Negative) runs to the end on the fixture.
+- [ ] Every result is checked against the `NormalizedTestResult` schema (`runner/reprova_runner/normalized_result.schema.json`);
+      one that does not match is stored as an execution error.
+- [ ] The adapter holds no fixed path, real client file name or client detail.
+- [ ] A crash of the adapter itself shows as `error` (execution error), not `failed`.
+
+Automated checks: `runner/tests/test_adapter_desktop_plugin.py` (the demo plan end to end, schema,
+crash and missing tool = error, hang = failed, missing installer = blocked, sandbox escape refused,
+real home untouched, no fixed paths, optional denylist).
+
+## Milestone 2 setup (once)
+1. **Supabase:** run `supabase/m2.sql` in the SQL editor. It adds the Production-approval check and
+   gives *Demo Booking Web* and *Demo Customer API* draft Test Plans (it resets them if run again).
+2. **Runner:**
+   ```bash
+   cd runner && source .venv/bin/activate
+   pip install -r requirements.txt && python -m playwright install chromium
+   ```
+3. **Demo credentials** (dummy values, any non-empty text). Copy each project's id from the address bar
+   of its Project Setup page (`project.html?id=…`):
+   ```bash
+   python -m reprova_runner set-secret <web_project_id>/demo_web_login
+   python -m reprova_runner set-secret <api_project_id>/demo_api_key
+   python -m reprova_runner check     # lists every credential ref as found or MISSING
+   ```
+   The runner reports which refs exist (names only) on its heartbeat every 30 s, and Readiness shows them.
+4. **Demo targets:** in a second terminal, `python fixtures/demo_targets.py` (Web on :8765, API on :8766).
+
+## Milestone 2 walkthrough
+1. Projects › *Demo Booking Web*: Readiness is **Not ready**. Upload a requirements document and a written
+   approval in Intake (any dummy PDF), mark the test link and test users Received, and Save.
+2. Go to Test Plan: approve the plan, then **Run**. Progress, events and results update every few seconds.
+3. Same for *Demo Customer API*. Together the two runs show all six states.
+
+| Case | Expected state | Why |
+|---|---|---|
+| WEB-01, API-01, API-03, API-04 | Passed | |
+| WEB-02, API-02 | Failed | seeded bug: 0 nights is accepted |
+| WEB-04 | Execution error | the step waits for an element that does not exist: a test-definition problem, not a product bug |
+| API-05 | Flaky | fails every other call; the runner re-runs a failed case `repro_attempts` times |
+| WEB-05, API-06 | Skipped | not selected in the plan |
+| any case, demo targets stopped | Blocked | the environment is down, which is not a failure |
+
+## Milestone 2 Definition of Done
+- [ ] Run cannot be pressed while Readiness is incomplete or the plan is not approved.
+- [ ] Without a requirements document and a written approval marked Received, Readiness shows Not ready.
+- [ ] Adding a White Box target adds a read-only repo request to Intake; Copy request copies only the missing items.
+- [ ] Deleting a `secret_ref` from the Keychain shows Not ready in the Keychain item (within ~30 s, with the runner online).
+- [ ] The Web run and the API run finish, and all six states show as word and icon.
+- [ ] A stopped demo environment returns `blocked`, not `failed`.
+- [ ] Cancel during a run keeps what was completed and marks the run `cancelled`.
+- [ ] A dummy password printed in a test log does not appear in the evidence in Storage (WEB-03 log shows `[REDACTED:demo_web_login]`).
+- [ ] A Production target is not saved without the approval tick (also refused by the database).
+
+Automated checks: `cd runner && pytest -q` (queue, executor, redaction, and both adapters against the
+demo targets) and `npm test` (Intake and Readiness).
+
 ## Milestone 1 Definition of Done
 - [ ] Sign-in as `operator` works; without a session `index.html` redirects to `login.html`.
 - [ ] Reading `projects` with the anon key and no session returns no data
@@ -70,5 +184,6 @@ python -m reprova_runner run                  # keep it running
 
 ## Tests
 ```bash
-cd runner && pytest -q
+cd runner && pytest -q     # runner (the adapter tests drive Chromium, pytest and pkgbuild)
+npm test                   # console logic (Node 20+)
 ```

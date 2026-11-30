@@ -17,7 +17,7 @@ EXAMPLE = {
     "supabase_anon_key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InducXhxdGJtYWRvZXR3d3ljZXVuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NzA5ODksImV4cCI6MjExMDM0Njk4OX0.5m4BLR9N4Rdp-ElQs-0pHw_EbWT4LnLyC8Tdhl5zqwE",
     "runner_email": "runner@example.com",
     "runner_id": "runner-mac",
-    "n8n_triage_url": "https://homieyarden.app.n8n.cloud/webhook/reprova-triage",
+    "n8n_triage_url": "https://mimog.app.n8n.cloud/webhook/reprova-triage",
     "work_dir": str(Path.home() / "Reprova Work"),
     "poll_seconds": 5,
     "heartbeat_seconds": 30,

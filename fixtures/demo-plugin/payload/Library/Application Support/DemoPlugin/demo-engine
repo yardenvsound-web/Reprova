@@ -1,0 +1,33 @@
+#!/bin/sh
+# Demo Plugin engine: lists the files of a folder grouped by type.
+# Seeded defect: the extension is compared case-sensitively, so "intro.WAV" is reported
+# as "other" instead of "audio".
+VERSION="1.0.0"
+case "$1" in
+  --version) echo "Demo Plugin engine $VERSION"; exit 0 ;;
+  scan) ;;
+  *) echo "usage: demo-engine --version | scan <folder>" >&2; exit 64 ;;
+esac
+dir="$2"
+if [ -z "$dir" ] || [ ! -d "$dir" ]; then
+  echo "error: folder not found: $dir" >&2
+  exit 2
+fi
+lines=""
+for f in "$dir"/*; do
+  [ -f "$f" ] || continue
+  name=$(basename "$f")
+  case "$name" in
+    *.wav|*.aif|*.aiff|*.mp3|*.flac) group=audio ;;
+    *.txt|*.md) group=text ;;
+    *) group=other ;;
+  esac
+  lines="$lines$group: $name
+"
+done
+if [ -z "$lines" ]; then
+  echo "no files"
+else
+  printf '%s' "$lines" | LC_ALL=C sort
+fi
+exit 0
