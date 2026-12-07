@@ -78,7 +78,7 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   (the viewport at the moment of failure, failing element scrolled into view and outlined red); report and PDF
   pick it first (pickShots / pick_shots). Existing findings keep their evidence (linking only adds occurrences).
   Stage 1 done 07.12.2026: `supabase/m5.sql` (trigger `projects_reports_locked`, demo reports) ran in Supabase.
-- Milestone 6 (Retest, AI switch, run-finished mail, evidence retention; first of the Should): **in progress** on branch
+- Milestone 6 (Retest, AI switch, run-finished mail, evidence retention; first of the Should): **acceptance done 07.12.2026, waiting for the operator's approval** on branch
   `milestone-6`. Plan: `../Reprova/MILESTONE-6-PLAN.md`, approved by the operator on 07.12.2026 with every recommendation
   in its section 4 (record_retest RPC marks fixed; 3 attempts, all must pass; only verified findings; a different failure
   stays still_failing, no new finding; a fixed finding that fails again in a normal run only gets an occurrence plus a
@@ -125,7 +125,12 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   such runs until the finding closes; marks repro.evidence[].purged_at; RPC record_retention writes
   output.retention {purged_at, files, bytes, days, kept}. CLI `cleanup [--dry-run]`; loop runs Scheduler (start + 24 h,
   not in `once`). UI: findings-logic isPurged/allPurged, verifyBlock 'evidence_purged'; plan.js strikes deleted files;
-  pickShots and pdf.pick_shots skip purged shots; render.js labels them. Real deletion not yet run live.
+  pickShots and pdf.pick_shots skip purged shots; render.js labels them.
+  Stage 7 (acceptance) 07.12.2026, results in README "Milestone 6 Definition of Done". Added decision 5:
+  dashboard-logic failedAgain() and risk rule fixed_failed_again (a fixed finding seen by a later test_run;
+  stays fixed, ranked after unreported_severe). Live retention: run 3ba79f34 (Demo Plugin) was moved back 34
+  days and cleaned (23 files). Open: report v3 of Booking Web is a draft (operator approves, then PDF);
+  n8n stores the X-QA-Secret header in executions (turn on execution redaction for both workflows).
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
   Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error
   findings only, each with evidence and the latest Verify from audit_trail; coverage per methodology; untested cases and

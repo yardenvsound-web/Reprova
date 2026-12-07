@@ -499,5 +499,7 @@
   "ev.purged": "Deleted by retention policy on {date}",
   "ev.runPurged": "Evidence deleted by retention policy on {date}",
   "fd.block.evidence_purged": "Verify needs evidence, and all of this finding's evidence was deleted by the retention policy.",
-  "f.retentionHint": "7 to 365 days. Evidence of older runs is deleted; repro files of open findings are kept."
+  "f.retentionHint": "7 to 365 days. Evidence of older runs is deleted; repro files of open findings are kept.",
+  "risk.fixed_failed_again": "{n} fixed findings failed again in a later run",
+  "risk.fixed_failed_againOne": "A fixed finding failed again in a later run"
 }

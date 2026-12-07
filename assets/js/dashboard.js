@@ -11,8 +11,8 @@ async function loadCards() {
   const [projects, runs, findings, jobs, lastRetest] = await Promise.all([
     supabase.from('projects').select('id, name, status, client, reports'),
     supabase.from('runs').select('id, status').neq('kind', 'runner_heartbeat').gte('created_at', since),
-    supabase.from('findings').select('id, project_id, severity, triage_status, ai_verdict, created_at')
-      .in('triage_status', [...AWAITING, 'verified']),
+    supabase.from('findings').select('id, project_id, severity, triage_status, ai_verdict, created_at, occurrences, retest_links')
+      .in('triage_status', [...AWAITING, 'verified', 'fixed']),
     supabase.from('runs').select('id, project_id, kind, status, created_at')
       .in('kind', ['test_run', 'retest', 'report_pdf']).order('created_at', { ascending: false }).limit(1000),
     supabase.from('runs').select('id, kind, status, output, created_at, finished_at')
