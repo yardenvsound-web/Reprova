@@ -25,7 +25,7 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   run from the UI (10 passed, 3 failed, 1 error, 1 skipped, as planned). Steps and the DoD are in `README.md`.
 - n8n moved to the instance `mimog.app.n8n.cloud` on 01.12.2026 (the operator's choice); the triage workflow
   was recreated there from `n8n/triage.json`. Milestone 4 builds on it.
-- Milestone 4 (finding verification): **in progress** on branch `milestone-4`. Plan: `../Reprova/MILESTONE-4-PLAN.md`.
+- Milestone 4 (finding verification): **approved by the operator and merged to `main` (#3) on 07.12.2026.** Plan: `../Reprova/MILESTONE-4-PLAN.md`.
   Stage 1 (data) done: `supabase/m4.sql` (index + demo findings in every status and verdict, ids `*-9x`,
   fingerprints `demo-fp-*`, so real runs never link to them). Runner RLS + column guard already existed since M1.
   Shape detail: a finding keeps its evidence list in `repro.evidence` (`[{id, kind, path}]`), and
@@ -47,7 +47,43 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   The n8n workflow runs `triage_v1` live since 02.12.2026 (Gemini credential attached, model id `gemini-3.8-flash` verified, ping ok). Billing is on for the AI Studio project. ai-eval on 07.12.2026: 12/12 (100%), AI cost $0.043 (see ai-tests.md). Stage 4 done.
 - Milestone 4 stage 5 (F09) done 07.12.2026: `findings.html`, `assets/js/findings.js`, rules in `assets/js/findings-logic.js` (tested in `tests/web/findings.test.js`). Filter `?status=awaiting` = pending + needs_manual_triage (for the Dashboard card). Decisions save with `.eq('updated_at', …)`, so a change made meanwhile is never overwritten. `m4.sql` ran in Supabase (column order and the API demo run ids were fixed first).
 - Milestone 4 stage 6 done 07.12.2026: Dashboard card "Findings awaiting verification" (count, confirmed / suspected split, opens `findings.html?status=awaiting`) and the hero line "N findings are waiting for verification". The Flaky column in Recent runs already came from `runs.summary`. The Reports card waits for Milestone 5.
-- Milestone 4 stage 7 done 07.12.2026: every DoD item checked live (README, "Milestone 4 Definition of Done"). Milestone 4 waits for the operator's approval.
+- Milestone 4 stage 7 done 07.12.2026: every DoD item checked live (README, "Milestone 4 Definition of Done"). Approved; Milestone 5 builds on it.
+- Milestone 5 (approved report, end of the MVP): **approved by the operator on 07.12.2026** (branch `milestone-5`). The MVP is complete.
+  Operator decision at approval: a finding linked to a new run keeps the evidence it was created with (only `occurrences` grows). Plan: `../Reprova/MILESTONE-5-PLAN.md`.
+  Decisions taken with the operator on 07.12.2026: the operator writes the text sections (code prefills a draft from data, no AI);
+  up to 2 screenshots embedded per finding in the PDF, other evidence listed; PDF only for an approved version;
+  Projects at risk = the four rules in the plan; an approved version is locked by a trigger, not only by the UI.
+  Report language: English by default (from `projects.report_language`), Hebrew (RTL) as an option per version.
+  (For a short while on 07.12.2026 reports were English only; the operator reversed that the same day.)
+  Stage 3 done 07.12.2026: `report.html` + `assets/js/report.js` (list view; ?project=ID&v=N; Save with
+  `.eq('updated_at', …)`; Approve dialog; Edit = new draft; Export inserts `runs` kind=report_pdf; polling every 5 s;
+  the screen copies a finished PDF's path into the version, since the runner may not write projects).
+  Demo state: Booking Web v1 and v2 approved; v2 has a PDF (reports/<project>/v2/report-en.pdf, made in stage 4).
+  Stage 4 done 07.12.2026: `runner/reprova_runner/pdf.py` handles kind=report_pdf (approved versions only; up to 2
+  screenshots per finding from the evidence bucket as data URIs, a missing one is listed in output, not an error;
+  each screenshot is cropped to its top screen (1280x720 ratio) and shrunk to a 1200-wide JPEG q85 in Chromium,
+  so long full-page captures stay readable; operator decision 07.12.2026;
+  free text redacted, IDs/dates/approver kept; fix prompt removed when the switch is off; Chromium renders
+  report-template/report.html from file://; uploads report-<lang>.pdf and a standalone .html to the reports bucket;
+  output {pdf_path, html_path, pages, bytes, language, screenshots, missing_screenshots}). `db.download()` added.
+  Stage 5 done 07.12.2026: Dashboard card "Reports awaiting approval" (projects whose latest version is a draft),
+  Projects at risk (`assets/js/dashboard-logic.js`, the 4 rules, worst reason first, closed projects left out; "last run"
+  = latest test_run/retest; tests in tests/web/dashboard.test.js) and the hero line. The demo data has no project at risk.
+  Stage 6 done 07.12.2026 (MVP acceptance, README "Milestone 5 Definition of Done"): with the operator's approval
+  API-91, PLG-03 (High) and PLG-08 (Medium) were verified, Customer API v1 (he, prompts) and Plugin v1 (en, no
+  prompts) approved and exported. Demo state now: Booking Web v1+v2 approved (PDF v2), Customer API v1 approved
+  (PDF he), Plugin v1 approved (PDF) + v2 draft (from the Edit test). Fixed on the way: <bdi> on client/product
+  names (RTL period), headings kept with their content in print.
+  Added after acceptance at the operator's request (07.12.2026): the Web adapter also saves `<case>_failure.png`
+  (the viewport at the moment of failure, failing element scrolled into view and outlined red); report and PDF
+  pick it first (pickShots / pick_shots). Existing findings keep their evidence (linking only adds occurrences).
+  Stage 1 done 07.12.2026: `supabase/m5.sql` (trigger `projects_reports_locked`, demo reports) ran in Supabase.
+  The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
+  Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error
+  findings only, each with evidence and the latest Verify from audit_trail; coverage per methodology; untested cases and
+  parts; draftSections; version rules) and `report-template/` (report.html, report.css, render.js). render.js is a
+  classic script (no import/export) with the en/he strings inside, so the same file runs in a page, in Playwright from
+  file:// and in node --test. `toHTML(content, {images})` is pure; with fix prompts off the prompt is never built.
 - Decisions taken with the operator for Milestone 2 (not spelled out in the spec):
   1. The runner reports which client `secret_refs` exist in the Keychain (names only) on its
      heartbeat row, in `runs.output`; Readiness reads it. Runner offline means "not checked".

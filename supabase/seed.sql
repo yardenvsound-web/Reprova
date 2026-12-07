@@ -1,4 +1,4 @@
--- Reprova demo data (Milestones 1 to 4). Dummy data only.
+-- Reprova demo data (Milestones 1 to 5). Dummy data only.
 -- Before running: create the two users in Authentication > Users, then put the
 -- operator's email below. The runner_id must match "runner_id" in runner.json.
 
@@ -172,5 +172,109 @@ begin
      '"would remove"', '"would removd"',
      jsonb_build_array(r3), null, '[]',
      '[{"at":"2026-11-30T11:00:00Z","actor":"operator","action":"defer","from":"pending","to":"deferred","note":"Cosmetic, next release"}]');
+end;
+$$;
+
+-- Milestone 5: report versions of the three demo projects (same block as in m5.sql).
+-- ---------------------------------------------------------------- demo reports
+do $$
+declare
+  operator_email text := 'yardenvsoundoperator@gmail.com';   -- <-- same as above
+  op uuid; p_web uuid; p_api uuid; p_plugin uuid;
+  r1 jsonb; web_findings jsonb; web_v1 jsonb;
+begin
+  select id into op from auth.users where email = operator_email;
+  if op is null then
+    raise exception 'operator user % not found', operator_email;
+  end if;
+  select id into p_web    from public.projects where owner_id = op and name = 'Demo Booking Web';
+  select id into p_api    from public.projects where owner_id = op and name = 'Demo Customer API';
+  select id into p_plugin from public.projects where owner_id = op and name = 'Demo Plugin';
+  if p_web is null or p_api is null or p_plugin is null then
+    raise exception 'demo projects not found. Run seed.sql (or m2.sql to m4.sql) first.';
+  end if;
+
+  -- the run behind the demo findings of Booking Web
+  select jsonb_build_object('id', r.id, 'kind', r.kind, 'status', r.status, 'started_at', r.started_at,
+                            'finished_at', r.finished_at, 'summary', r.summary)
+    into r1
+    from public.runs r
+    join public.findings f on f.run_id = r.id
+   where f.owner_id = op and f.fingerprint = 'demo-fp-web-94';
+  if r1 is null then
+    raise exception 'demo finding WEB-94 not found. Run m4.sql first.';
+  end if;
+
+  -- verified findings of Booking Web, in the snapshot shape (only demo-fp-* rows, so this is stable)
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', f.id, 'case_id', f.test_case_id, 'title', f.title, 'severity', f.severity,
+           'priority', f.priority, 'target_id', f.target_id,
+           'steps', coalesce(f.repro -> 'steps', '[]'::jsonb),
+           'expected', f.expected, 'actual', f.actual,
+           'evidence', coalesce(f.repro -> 'evidence', '[]'::jsonb),
+           'decision', (select jsonb_build_object('actor', a ->> 'actor', 'at', a ->> 'at', 'note', a ->> 'note')
+                          from jsonb_array_elements(f.audit_trail) a
+                         where a ->> 'action' = 'verify'
+                         order by a ->> 'at' desc limit 1),
+           'fix_prompt', coalesce(f.ai_verdict ->> 'fix_prompt', ''),
+           'occurrences', jsonb_array_length(f.occurrences)
+         ) order by f.test_case_id), '[]'::jsonb)
+    into web_findings
+    from public.findings f
+   where f.project_id = p_web and f.triage_status = 'verified' and f.fingerprint like 'demo-fp-%';
+
+  web_v1 := jsonb_build_object(
+    'version', 1, 'status', 'approved',
+    'created_at', '2026-11-28T10:00:00Z', 'created_by', operator_email,
+    'updated_at', '2026-11-28T10:20:00Z',
+    'approved_at', '2026-11-28T10:20:00Z', 'approved_by', operator_email,
+    'language', 'en', 'include_fix_prompts', false,
+    'sections', jsonb_build_object(
+      'scope', 'Black-box testing of the Demo Booking Web staging site: sign-in, search and booking (GUI and end-to-end).',
+      'exclusions', 'No load testing. No payment provider. Production was not touched.',
+      'risks', 'Accessibility gaps on the sign-in page can block screen-reader users.',
+      'recommendations', 'Fix the verified finding and run a retest before the next release.'),
+    'snapshot', jsonb_build_object(
+      'generated_at', '2026-11-28T10:00:00Z',
+      'plan_version', (select test_plan -> 'version' from public.projects where id = p_web),
+      'runs', jsonb_build_array(r1),
+      'summary', r1 -> 'summary',
+      'coverage', '[]'::jsonb,
+      'untested', '[]'::jsonb,
+      'findings', web_findings),
+    'html_path', null, 'pdf_path', null, 'pdf_run_id', null);
+
+  -- Booking Web: v1 approved, v2 a draft made by editing it (snapshot rebuilt by the Report screen)
+  update public.projects set reports = jsonb_build_array(
+    web_v1,
+    web_v1 || jsonb_build_object(
+      'version', 2, 'status', 'draft',
+      'created_at', '2026-12-01T09:00:00Z', 'updated_at', '2026-12-01T09:00:00Z',
+      'approved_at', null, 'approved_by', null, 'snapshot', null))
+  where id = p_web;
+
+  -- Customer API: one draft in Hebrew, with fix prompts
+  update public.projects set reports = jsonb_build_array(jsonb_build_object(
+    'version', 1, 'status', 'draft',
+    'created_at', '2026-12-02T09:00:00Z', 'created_by', operator_email, 'updated_at', '2026-12-02T09:00:00Z',
+    'approved_at', null, 'approved_by', null,
+    'language', 'he', 'include_fix_prompts', true,
+    'sections', jsonb_build_object(
+      'scope', 'בדיקות Black Box ל-Demo Customer API בסביבת staging: הרשאות, ולידציה ושגיאות.',
+      'exclusions', 'בלי בדיקות עומס, ובלי גישה לקוד.',
+      'risks', '',
+      'recommendations', ''),
+    'snapshot', null, 'html_path', null, 'pdf_path', null, 'pdf_run_id', null))
+  where id = p_api;
+
+  -- Plugin: one empty draft in English
+  update public.projects set reports = jsonb_build_array(jsonb_build_object(
+    'version', 1, 'status', 'draft',
+    'created_at', '2026-12-03T09:00:00Z', 'created_by', operator_email, 'updated_at', '2026-12-03T09:00:00Z',
+    'approved_at', null, 'approved_by', null,
+    'language', 'en', 'include_fix_prompts', false,
+    'sections', jsonb_build_object('scope', '', 'exclusions', '', 'risks', '', 'recommendations', ''),
+    'snapshot', null, 'html_path', null, 'pdf_path', null, 'pdf_run_id', null))
+  where id = p_plugin;
 end;
 $$;

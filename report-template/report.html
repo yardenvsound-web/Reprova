@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QA report</title>
+  <!-- One template for the preview in report.html and for the runner's PDF (pdf.py).
+       The page that loads it calls ReprovaReport.render(content). -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="report.css">
+  <script src="render.js"></script>
+</head>
+<body>
+  <main id="report" class="page"></main>
+  <script>
+    // Preview mode: the parent page (report.html in the console) posts the content here.
+    window.addEventListener('message', (e) => {
+      if (e.origin !== location.origin || !e.data || e.data.type !== 'reprova-report') return;
+      ReprovaReport.render(e.data.content, { images: e.data.images || {} });
+      const target = e.data.scrollTo && document.getElementById(e.data.scrollTo);
+      if (target) target.scrollIntoView({ block: 'start' });
+    });
+    if (window.parent !== window) window.parent.postMessage({ type: 'reprova-report-ready' }, location.origin);
+  </script>
+</body>
+</html>

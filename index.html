@@ -15,7 +15,7 @@
       <a href="index.html" aria-current="page" data-i18n="nav.dashboard">Dashboard</a>
       <a href="project.html" data-i18n="nav.projects">Projects</a>
       <a href="findings.html" data-i18n="nav.findings">Findings</a>
-      <a aria-disabled="true" data-i18n="nav.reports">Reports</a>
+      <a href="report.html" data-i18n="nav.reports">Reports</a>
     </nav>
     <div class="spacer"></div>
     <span id="runner-status" class="pill idle" aria-live="polite"><span class="dot"></span><span data-i18n="runner.unknown">Runner not set up</span></span>
@@ -36,13 +36,22 @@
       <a class="btn btn-primary" href="project.html?new=1" data-i18n="dash.newProject">+ New Project</a>
     </section>
 
-    <section class="grid cols-4" aria-label="Totals">
+    <section class="grid cols-5" aria-label="Totals">
       <div class="box kpi"><div class="num" id="kpi-clients">–</div><div class="lbl" data-i18n="kpi.clients">Clients</div><div class="sub" data-i18n="kpi.clientsSub">Demo data</div></div>
       <div class="box kpi"><div class="num" id="kpi-active">–</div><div class="lbl" data-i18n="kpi.active">Active projects</div><div class="sub" id="kpi-active-sub"></div></div>
       <div class="box kpi"><div class="num" id="kpi-runs">–</div><div class="lbl" data-i18n="kpi.runs">Runs · last 30 days</div><div class="sub" id="kpi-runs-sub"></div></div>
       <a class="box kpi kpi-alert" id="kpi-findings-card" href="findings.html?status=awaiting">
         <div class="num" id="kpi-findings">–</div><div class="lbl" data-i18n="kpi.findings">Findings awaiting verification</div>
         <div class="sub" id="kpi-findings-sub"></div></a>
+      <a class="box kpi" id="kpi-reports-card" href="report.html?status=draft">
+        <div class="num" id="kpi-reports">–</div><div class="lbl" data-i18n="kpi.reports">Reports awaiting approval</div>
+        <div class="sub" data-i18n="kpi.reportsSub">Drafts to review</div></a>
+    </section>
+
+    <section class="box">
+      <h2 data-i18n="dash.risk">Projects at risk</h2>
+      <ul class="risk-list" id="risk-list"></ul>
+      <p class="muted" id="risk-empty" hidden data-i18n="dash.riskNone">No project is at risk.</p>
     </section>
 
     <section class="box">

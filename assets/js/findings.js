@@ -97,6 +97,9 @@ function renderFilters() {
 
 function syncUrl() {
   history.replaceState(null, '', `findings.html${writeFilters({ ...filters, id: selectedId || '' })}`);
+  // Build report opens the filtered project's report, or the list of reports.
+  const proj = filters.project || selected()?.project_id;
+  document.getElementById('to-report').href = proj ? `report.html?project=${proj}` : 'report.html';
 }
 
 function onFilter() {

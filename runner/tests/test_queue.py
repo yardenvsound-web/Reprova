@@ -77,7 +77,7 @@ def test_cancel_requested_before_start_is_marked_cancelled():
 
 
 def test_unknown_kind_is_an_execution_error_not_a_product_failure():
-    db = FakeDB([job("j1", kind="report_pdf")])
+    db = FakeDB([job("j1", kind="report_xlsx")])
     q = Queue(db, "runner-mac", clock=lambda: T0)
     assert handle(q.claim_next(), q) == "error"
     assert db.rows["j1"]["status"] == "error"
