@@ -4,7 +4,7 @@
 --
 -- A report version lives in projects.reports (no new table):
 --   {version, status: draft/approved, created_at, created_by, approved_at, approved_by, updated_at,
---    include_fix_prompts,                                          reports are in English only
+--    language: en/he, include_fix_prompts,
 --    sections: {scope, exclusions, risks, recommendations},        written by the operator
 --    snapshot: {generated_at, plan_version, runs[], summary, coverage[], untested[], findings[]} or null,
 --    html_path, pdf_path, pdf_run_id}
@@ -104,7 +104,7 @@ begin
     'created_at', '2026-11-28T10:00:00Z', 'created_by', operator_email,
     'updated_at', '2026-11-28T10:20:00Z',
     'approved_at', '2026-11-28T10:20:00Z', 'approved_by', operator_email,
-    'include_fix_prompts', false,
+    'language', 'en', 'include_fix_prompts', false,
     'sections', jsonb_build_object(
       'scope', 'Black-box testing of the Demo Booking Web staging site: sign-in, search and booking (GUI and end-to-end).',
       'exclusions', 'No load testing. No payment provider. Production was not touched.',
@@ -129,26 +129,26 @@ begin
       'approved_at', null, 'approved_by', null, 'snapshot', null))
   where id = p_web;
 
-  -- Customer API: one draft with fix prompts
+  -- Customer API: one draft in Hebrew, with fix prompts
   update public.projects set reports = jsonb_build_array(jsonb_build_object(
     'version', 1, 'status', 'draft',
     'created_at', '2026-12-02T09:00:00Z', 'created_by', operator_email, 'updated_at', '2026-12-02T09:00:00Z',
     'approved_at', null, 'approved_by', null,
-    'include_fix_prompts', true,
+    'language', 'he', 'include_fix_prompts', true,
     'sections', jsonb_build_object(
-      'scope', 'Black-box testing of the Demo Customer API on staging: permissions, validation and errors.',
-      'exclusions', 'No load testing. No access to the code.',
+      'scope', 'בדיקות Black Box ל-Demo Customer API בסביבת staging: הרשאות, ולידציה ושגיאות.',
+      'exclusions', 'בלי בדיקות עומס, ובלי גישה לקוד.',
       'risks', '',
       'recommendations', ''),
     'snapshot', null, 'html_path', null, 'pdf_path', null, 'pdf_run_id', null))
   where id = p_api;
 
-  -- Plugin: one empty draft
+  -- Plugin: one empty draft in English
   update public.projects set reports = jsonb_build_array(jsonb_build_object(
     'version', 1, 'status', 'draft',
     'created_at', '2026-12-03T09:00:00Z', 'created_by', operator_email, 'updated_at', '2026-12-03T09:00:00Z',
     'approved_at', null, 'approved_by', null,
-    'include_fix_prompts', false,
+    'language', 'en', 'include_fix_prompts', false,
     'sections', jsonb_build_object('scope', '', 'exclusions', '', 'risks', '', 'recommendations', ''),
     'snapshot', null, 'html_path', null, 'pdf_path', null, 'pdf_run_id', null))
   where id = p_plugin;

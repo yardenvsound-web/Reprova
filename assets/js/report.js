@@ -99,7 +99,7 @@ function pickVersion() {
   if (work && work.status === 'draft' && !work.snapshot) {
     work.snapshot = buildSnapshot(project, runs, findings, catalog);
     const empty = SECTION_KEYS.every((k) => !String(work.sections?.[k] || '').trim());
-    if (empty) work.sections = { ...work.sections, ...draftSections(project, work.snapshot) };
+    if (empty) work.sections = { ...work.sections, ...draftSections(project, work.snapshot, work.language) };
     dirty = true;
   }
 }
@@ -151,9 +151,10 @@ async function onSave() {
 }
 
 async function onNew(from = null) {
-  const draft = newDraft(reports(), { actor: session.user.email, from });
+  // A first draft takes the project's report language (English by default); Edit keeps the version's.
+  const draft = newDraft(reports(), { actor: session.user.email, from, language: project.report_language || 'en' });
   draft.snapshot = buildSnapshot(project, runs, findings, catalog);
-  if (!from) draft.sections = { ...draft.sections, ...draftSections(project, draft.snapshot) };
+  if (!from) draft.sections = { ...draft.sections, ...draftSections(project, draft.snapshot, draft.language) };
   if (await writeReports([...reports(), draft], t('rp.created', { v: draft.version }))) openVersion(draft.version);
 }
 
@@ -307,6 +308,7 @@ function renderEditor() {
   if (text) {
     $('ed-label').textContent = t(`rp.sec.${current}`);
     $('ed-text').value = work.sections?.[current] || '';
+    $('ed-text').dir = work.language === 'he' ? 'rtl' : 'ltr';   // the text is written in the report's language
     $('ed-text').disabled = !draft;
     $('ed-hint').textContent = draft ? t('rp.edHint') : t('rp.locked');
   } else {
@@ -319,8 +321,11 @@ function renderEditor() {
 }
 
 function renderOptions() {
+  const locked = !work || work.status !== 'draft';
+  $('opt-lang').value = work?.language === 'he' ? 'he' : 'en';
+  $('opt-lang').disabled = locked;
   $('opt-fix').checked = !!work?.include_fix_prompts;
-  $('opt-fix').disabled = !work || work.status !== 'draft';
+  $('opt-fix').disabled = locked;
 }
 
 function renderVersions() {
@@ -385,6 +390,13 @@ function wire() {
     if (!dirty) { dirty = true; renderHead(); renderActions(); }
     $('btn-save').disabled = busy;
     schedulePreview();
+  });
+  $('opt-lang').addEventListener('change', () => {
+    if (!work || work.status !== 'draft') return;
+    work.language = $('opt-lang').value === 'he' ? 'he' : 'en';
+    dirty = true;
+    $('ed-text').dir = work.language === 'he' ? 'rtl' : 'ltr';
+    renderHead(); renderActions(); schedulePreview();
   });
   $('opt-fix').addEventListener('change', () => {
     if (!work || work.status !== 'draft') return;

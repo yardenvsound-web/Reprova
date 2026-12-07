@@ -4,6 +4,7 @@
 // approved version never changes when a finding does.
 
 export const SECTION_KEYS = ['scope', 'exclusions', 'risks', 'recommendations'];
+export const LANGUAGES = ['en', 'he'];
 const RUN_KINDS = ['test_run', 'retest'];
 const STATES = ['passed', 'failed', 'error', 'flaky', 'blocked', 'skipped'];
 const SEV_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -144,9 +145,10 @@ export function buildSnapshot(project, runs, findings, catalog = [], now = new D
 
 // ------------------------------------------------------------------ text sections
 
-// A first draft of the text sections from the data. Reports are in English only (operator's
-// decision, 07.12.2026). No AI (F28 is Should); the operator rewrites them before approving.
-export function draftSections(project, snapshot) {
+// A first draft of the text sections from the data, in the report's language. No AI (F28 is
+// Should); the operator rewrites them before approving.
+export function draftSections(project, snapshot, lang = 'en') {
+  const he = lang === 'he';
   const facts = snapshot?.project || projectFacts(project);
   const targets = facts.targets.map((t) => `${t.kind} (${t.access_mode === 'white_box' ? 'White Box' : 'Black Box'}, ${t.environment || '-'})`).join(', ');
   const parts = facts.parts.join(', ');
@@ -154,6 +156,14 @@ export function draftSections(project, snapshot) {
   for (const f of snapshot?.findings || []) if (f.severity in counts) counts[f.severity] += 1;
   const serious = counts.critical + counts.high;
   const gaps = (snapshot?.untested || []).length;
+  if (he) {
+    return {
+      scope: `בדיקות ל-${facts.name}${facts.client ? ` של ${facts.client}` : ''}: ${parts}. יעדים: ${targets}.`,
+      exclusions: gaps ? `פריטים שלא נבדקו: ${gaps}. הפירוט בסעיף "מה לא נבדק".` : '',
+      risks: serious ? `ממצאים מאומתים בחומרה Critical או High: ${serious}.` : '',
+      recommendations: (snapshot?.findings || []).length ? 'לתקן את הממצאים המאומתים, ולהריץ Retest לפני השחרור הבא.' : '',
+    };
+  }
   return {
     scope: `Testing of ${facts.name}${facts.client ? ` for ${facts.client}` : ''}: ${parts}. Targets: ${targets}.`,
     exclusions: gaps ? `Items not tested: ${gaps}. See Untested areas.` : '',
@@ -174,13 +184,14 @@ export function latestApproved(reports) {
 
 // A new draft. From an existing version (Edit after approval) it copies the text and options,
 // never the approval; the snapshot is rebuilt by the screen.
-export function newDraft(reports, { actor, now = new Date().toISOString(), from = null } = {}) {
+export function newDraft(reports, { actor, now = new Date().toISOString(), from = null, language = 'en' } = {}) {
   const base = from || null;
   const version = ((latestVersion(reports)?.version) || 0) + 1;
   return {
     version, status: 'draft',
     created_at: now, created_by: actor || '', updated_at: now,
     approved_at: null, approved_by: null,
+    language: base?.language || language,
     include_fix_prompts: base?.include_fix_prompts ?? false,
     sections: { ...Object.fromEntries(SECTION_KEYS.map((k) => [k, ''])), ...(base?.sections || {}) },
     snapshot: null,
@@ -229,7 +240,7 @@ export function exportBlock(report, runs = []) {
 // What render() in report-template/render.js needs.
 export function renderContent(report) {
   return {
-    version: report.version, status: report.status,
+    version: report.version, status: report.status, language: report.language,
     include_fix_prompts: !!report.include_fix_prompts,
     approved_at: report.approved_at, approved_by: report.approved_by, created_at: report.created_at,
     sections: report.sections || {},

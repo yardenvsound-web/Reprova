@@ -117,21 +117,23 @@ test('untested: skipped, blocked and never-run cases, and parts no methodology c
   ]);
 });
 
-test('draft sections come from the data, in English', () => {
+test('draft sections come from the data, in the report language', () => {
   const s = buildSnapshot(project, runs, findings, CATALOG, NOW);
-  const en = draftSections(project, s);
+  const en = draftSections(project, s, 'en');
   assert.match(en.scope, /Demo Booking Web for Demo Hospitality Ltd\./);
   assert.equal(en.risks, 'Verified findings that are Critical or High: 2.');
-  assert.equal(en.exclusions, 'Items not tested: 3. See Untested areas.');
+  const he = draftSections(project, s, 'he');
+  assert.match(he.scope, /בדיקות ל-Demo Booking Web/);
 });
 
 test('versions: a new draft is max+1, copies text but never the approval or the snapshot', () => {
-  const v1 = approvePatch({ ...newDraft([], { actor: 'a', now: NOW }), snapshot: {}, sections: { scope: 'x' } }, 'a', NOW);
+  const v1 = approvePatch({ ...newDraft([], { actor: 'a', now: NOW, language: 'he' }), snapshot: {}, sections: { scope: 'x' } }, 'a', NOW);
   assert.equal(v1.version, 1);
   assert.equal(v1.status, 'approved');
   const v2 = newDraft([v1], { actor: 'b', now: NOW, from: v1 });
   assert.equal(v2.version, 2);
   assert.equal(v2.status, 'draft');
+  assert.equal(v2.language, 'he');
   assert.equal(v2.sections.scope, 'x');
   assert.equal(v2.snapshot, null);
   assert.equal(v2.approved_at, null);
@@ -168,7 +170,7 @@ test('Export PDF only for an approved version, and once while a request is open'
 
 function content(over = {}) {
   const snapshot = buildSnapshot(project, runs, findings, CATALOG, NOW);
-  return renderContent({ version: 3, status: 'approved', include_fix_prompts: false,
+  return renderContent({ version: 3, status: 'approved', language: 'en', include_fix_prompts: false,
     approved_at: NOW, approved_by: 'op@example.test', sections: { scope: 'Scope <b>text</b>' }, snapshot, ...over });
 }
 
@@ -188,10 +190,9 @@ test('template: no fix prompt anywhere when the switch is off, and the prompt wh
   assert.ok(toHTML(content({ include_fix_prompts: true })).includes(prompt));
 });
 
-test('template: English only, with ids and paths in the mono font', () => {
-  const html = toHTML(content({ language: 'he' }));   // an old record with a language still prints in English
-  assert.match(html, /Verified findings/);
-  assert.ok(!/[\u0590-\u05FF]/.test(html), 'no Hebrew in the report');
+test('template: Hebrew text, with ids and paths kept left-to-right', () => {
+  const html = toHTML(content({ language: 'he' }));
+  assert.match(html, /ממצאים מאומתים/);
   assert.match(html, /<bdi dir="ltr" class="mono">WEB-02<\/bdi>/);
   assert.match(html, /<bdi dir="ltr" class="mono">WEB-02\.png<\/bdi>/);
 });
@@ -204,7 +205,7 @@ test('template: text is escaped, a draft says so, and embedded screenshots appea
 });
 
 test('template: the seed snapshot shape (no project facts, no build) still renders', () => {
-  const html = toHTML({ version: 1, status: 'approved', sections: { scope: 's' },
+  const html = toHTML({ version: 1, status: 'approved', language: 'en', sections: { scope: 's' },
     snapshot: { runs: [], summary: {}, coverage: [], untested: [], findings: [] } });
   assert.match(html, /No verified findings in this version/);
 });

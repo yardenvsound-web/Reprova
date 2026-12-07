@@ -10,9 +10,10 @@
   --warn-dot: #F59E0B; --warn-text: #92400E; --warn-bg: #FEF5DC;
   --flaky-dot: #EC4899; --flaky-text: #BE185D; --flaky-bg: #FDE8F3;
   --code: #0F0B2E; --code-text: #D9D6F5;
-  --sans: "Inter", system-ui, sans-serif;
+  --sans: "Inter", "Heebo", system-ui, sans-serif;
   --mono: "JetBrains Mono", Menlo, monospace;
 }
+:root[dir="rtl"] { --sans: "Heebo", "Inter", system-ui, sans-serif; }
 
 @page { size: A4; margin: 18mm 16mm 20mm; }
 * { box-sizing: border-box; }
@@ -28,6 +29,7 @@ h1 { font-size: 22pt; line-height: 1.2; margin: 6px 0 4px; letter-spacing: -.01e
 h2 { font-size: 14pt; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--line); }
 h3 { font-size: 12pt; margin: 0; }
 h4 { font-size: 9.5pt; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 12px 0 4px; }
+:root[dir="rtl"] h4 { text-transform: none; letter-spacing: 0; }
 p { margin: 0 0 8px; }
 a { color: var(--blue-700); text-decoration: none; }
 .muted { color: var(--muted); }
