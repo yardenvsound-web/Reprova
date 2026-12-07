@@ -4,16 +4,19 @@ import { supabase, boot, loadRunner, pill, el, fmtTime, t } from './ui.js';
 import { REFRESH_SECONDS } from './config.js';
 import { awaitingSummary, AWAITING } from './findings-logic.js';
 import { reportsAwaiting, projectsAtRisk, riskLink, RISK_RULES } from './dashboard-logic.js';
+import { lastRetestFixed } from './retest-logic.js';
 
 async function loadCards() {
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
-  const [projects, runs, findings, jobs] = await Promise.all([
+  const [projects, runs, findings, jobs, lastRetest] = await Promise.all([
     supabase.from('projects').select('id, name, status, client, reports'),
     supabase.from('runs').select('id, status').neq('kind', 'runner_heartbeat').gte('created_at', since),
     supabase.from('findings').select('id, project_id, severity, triage_status, ai_verdict, created_at')
       .in('triage_status', [...AWAITING, 'verified']),
     supabase.from('runs').select('id, project_id, kind, status, created_at')
       .in('kind', ['test_run', 'retest', 'report_pdf']).order('created_at', { ascending: false }).limit(1000),
+    supabase.from('runs').select('id, kind, status, output, created_at, finished_at')
+      .eq('kind', 'retest').eq('status', 'done').order('finished_at', { ascending: false, nullsFirst: false }).limit(1),
   ]);
   const ps = projects.data || [];
   const rs = runs.data || [];
@@ -39,6 +42,8 @@ async function loadCards() {
   const parts = [];
   if (waiting && waiting.total) parts.push(t(waiting.total === 1 ? 'dash.findingsOne' : 'dash.findings', { n: waiting.total }));
   if (drafts) parts.push(t(drafts === 1 ? 'dash.reportsOne' : 'dash.reports', { n: drafts }));
+  const fixed = lastRetest.error ? 0 : lastRetestFixed(lastRetest.data);
+  if (fixed) parts.push(t(fixed === 1 ? 'dash.fixedOne' : 'dash.fixed', { n: fixed }));
   parts.push(t('dash.summary', { active, queue: running + queued, setup }));
   document.getElementById('dash-summary').textContent = parts.join(' · ');
 
@@ -86,7 +91,7 @@ async function loadRuns() {
     const tr = el('tr', { class: 'click', tabindex: '0', title: r.projects?.name || '' },
       el('td', { style: 'font-weight:600' }, r.projects?.name ?? '–'),
       el('td', { class: 'muted' }, r.projects ? t(`ptype.${r.projects.product_type}`) : '–'),
-      el('td', { class: 'mono' }, r.kind),
+      r.kind === 'retest' ? el('td', {}, el('span', { class: 'tag' }, `↻ ${t('rt.short')}`)) : el('td', { class: 'mono' }, r.kind),
       el('td', {}, pill(r.status)),
       el('td', { class: 'num' }, n('passed')),
       el('td', { class: 'num' }, n('failed')),

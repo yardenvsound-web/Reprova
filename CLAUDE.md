@@ -96,6 +96,13 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   `python -m reprova_runner retest <run_id>` (queue.claim). Tests: tests/test_retest.py (16); runner 121 passed, 1 skipped.
   FakeDB.update_if_status mirrors runs_runner_update. Stage 2 done 07.12.2026, live: WEB-02 and API-02 verified High;
   against build 1.4.1-fix WEB-02 became fixed, API-02 stayed verified with an occurrence.
+  Stage 3 done 07.12.2026: assets/js/retest-logic.js (rules, tested) and retest-dialog.js (shared by findings.js and
+  plan.js; one retest run per project; build required; warns when a finding already failed on that build). Findings:
+  Retest button, multi-select, status line polled every 5s, Retest history, Fixed (Verified). Verify is blocked on a fixed
+  finding. Plan: ↻ Retest (N) and per-finding outcomes. Dashboard: ↻ in Recent runs, "N findings fixed in the last
+  retest". Report: buildSnapshot takes coverage, summary and build from the latest test_run (never a retest) and adds
+  `fixed` (fixedSince the previous approved version); render.js prints "Fixed since last report" only when non-empty.
+  npm test 49/49.
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
   Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error
   findings only, each with evidence and the latest Verify from audit_trail; coverage per methodology; untested cases and

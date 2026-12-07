@@ -23,6 +23,8 @@
       clusters_na: 'Not available in this version.', reason_skipped: 'Skipped', reason_blocked: 'Blocked',
       reason_not_run: 'Not run', reason_no_cases: 'No test cases', part: 'Part', times: '{n}×',
       page: 'Page', no_snapshot: 'The data for this version has not been built yet.',
+      fixed: 'Fixed since last report', fixed_intro: 'A retest of the original reproduction passed on every attempt, so these findings are fixed. They are no longer open issues.',
+      date_fixed: 'Retested',
     },
     he: {
       title: 'דו״ח QA', client: 'לקוח', product: 'מוצר', version: 'גרסה', build: 'Build',
@@ -41,6 +43,8 @@
       clusters_na: 'לא זמין בגרסה הזו.', reason_skipped: 'דולגה', reason_blocked: 'חסומה',
       reason_not_run: 'לא רצה', reason_no_cases: 'אין בדיקות', part: 'חלק', times: '{n}×',
       page: 'עמוד', no_snapshot: 'הנתונים לגרסה הזו עוד לא נבנו.',
+      fixed: 'תוקנו מאז הדו״ח הקודם', fixed_intro: 'בדיקה חוזרת של השחזור המקורי עברה בכל הניסיונות, ולכן הממצאים האלה תוקנו. הם כבר לא בעיות פתוחות.',
+      date_fixed: 'נבדק שוב',
     },
   };
 
@@ -129,6 +133,12 @@
     </article>`;
   }
 
+  function fixedBlock(list, t, lang) {
+    return `<p class="muted">${esc(t.fixed_intro)}</p><table><thead><tr><th>${esc(t.id)}</th><th>${esc(t.finding)}</th><th>${esc(t.severity)}</th><th>${esc(t.build)}</th><th>${esc(t.date_fixed)}</th></tr></thead><tbody>${
+      list.map((f) => `<tr><td>${ltr(f.case_id)}</td><td>${auto(f.title)}</td><td>${sevPill(f.severity, t)}</td><td>${ltr(f.build || '')}</td><td>${esc(fmtDate(f.fixed_at, lang))}</td></tr>`).join('')
+    }</tbody></table>`;
+  }
+
   function untestedBlock(snap, t) {
     const rows = snap.untested || [];
     if (!rows.length) return `<p class="muted">${esc(t.none_listed)}</p>`;
@@ -172,6 +182,7 @@
       + section('summary', t.summary, summaryBlock(snap, t))
       + section('coverage', t.coverage, coverageBlock(snap, t))
       + section('findings', t.findings, findingsTable(list, t) + list.map((f) => findingCard(f, t, lang, withPrompt, images)).join(''))
+      + ((snap.fixed || []).length ? section('fixed', t.fixed, fixedBlock(snap.fixed, t, lang)) : '')
       + section('clusters', t.clusters, `<p class="muted">${esc(t.clusters_na)}</p>`)
       + section('risks', t.risks, para(sec.risks, t))
       + section('recommendations', t.recommendations, para(sec.recommendations, t))

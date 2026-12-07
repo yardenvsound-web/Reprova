@@ -1,4 +1,5 @@
 // F10 Report: the rules, with no DOM and no Supabase, so they run in node --test.
+import { passedRetest } from './retest-logic.js';
 // A report version lives in projects.reports (shape in supabase/m5.sql). Its snapshot is built
 // here from the project, its runs and its findings, and is stored with the version, so an
 // approved version never changes when a finding does.
@@ -127,9 +128,28 @@ export function projectFacts(project) {
   };
 }
 
+// Findings a Retest marked fixed after the previous approved version (all of them when there is
+// none). They are listed apart, never as verified findings.
+export function fixedSince(findings, since = null) {
+  const after = since ? Date.parse(since) : null;
+  return (findings || [])
+    .filter((f) => f?.triage_status === 'fixed' && !f.duplicate_of)
+    .map((f) => {
+      const pass = passedRetest(f);
+      return {
+        id: f.id, case_id: f.test_case_id, title: f.title, severity: f.severity || null,
+        build: pass?.build || '', fixed_at: pass?.at || null, retest_run_id: pass?.run_id || null,
+      };
+    })
+    .filter((x) => x.fixed_at && (after === null || Date.parse(x.fixed_at) > after))
+    .sort(bySeverity);
+}
+
 export function buildSnapshot(project, runs, findings, catalog = [], now = new Date().toISOString()) {
   const done = reportRuns(project, runs);
-  const latest = done[done.length - 1] || null;
+  // Coverage, the summary and the build come from the latest full test run. A Retest runs only
+  // the repro of a few findings, so it would show every other case as not run.
+  const latest = [...done].reverse().find((r) => r.kind === 'test_run') || done[done.length - 1] || null;
   return {
     generated_at: now,
     plan_version: project?.test_plan?.version ?? null,
@@ -140,6 +160,7 @@ export function buildSnapshot(project, runs, findings, catalog = [], now = new D
     coverage: coverage(project, latest, catalog),
     untested: untested(project, latest, catalog),
     findings: (findings || []).filter(isReportable).map(snapshotFinding).sort(bySeverity),
+    fixed: fixedSince(findings, latestApproved(project?.reports)?.approved_at || null),
   };
 }
 

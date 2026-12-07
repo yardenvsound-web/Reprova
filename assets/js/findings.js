@@ -6,9 +6,15 @@ import {
   verdictOf, isExecutionError, verifyBlock, checkAction, actionPatch, fieldPatch,
   readFilters, writeFilters, matches, sortFindings, reproLabel, seenCount, confidencePct,
 } from './findings-logic.js';
+import {
+  retestBlock, canRetest, openRetests, retestHistory, passedRetest, latestRetestFor, retestState, resultFor,
+} from './retest-logic.js';
+import { openRetest } from './retest-dialog.js';
 
 const $ = (id) => document.getElementById(id);
 const SIGNED_URL_SECONDS = 300;
+const RETEST_POLL_MS = 5000;
+const RECENT_MS = 10 * 60 * 1000;   // a finished Retest stays on the finding this long; then only its history shows
 
 let session = null;
 let projects = new Map();   // id -> {id, name, targets}
@@ -17,6 +23,10 @@ let filters = readFilters(params);
 let selectedId = filters.id || null;
 let pending = null;          // {action} while the dialog is open
 let busy = false;
+let retests = [];            // retest runs, newest first
+let picked = new Set();      // findings ticked for a Retest together
+let runnerOnline = false;
+let pollTimer = null;
 
 // verdict / status -> [pill class, icon]; the word comes from i18n
 const VERDICT_PILL = {
@@ -39,8 +49,9 @@ const selected = () => findings.find((f) => f.id === selectedId) || null;
 // ---------------------------------------------------------------- data
 async function load() {
   const [p, f] = await Promise.all([
-    supabase.from('projects').select('id, name, targets').order('name'),
+    supabase.from('projects').select('id, name, targets, test_plan').order('name'),
     supabase.from('findings').select('*, runs(id, build, created_at)').order('created_at', { ascending: false }),
+    loadRetests(),
   ]);
   if (p.error || f.error) {
     $('page-error').textContent = t('common.error', { msg: (p.error || f.error).message });
@@ -49,6 +60,41 @@ async function load() {
   $('page-error').textContent = '';
   projects = new Map((p.data || []).map((x) => [x.id, x]));
   findings = f.data || [];
+  picked = new Set([...picked].filter((id) => canRetest(findings.find((x) => x.id === id), retests)));
+}
+
+async function loadRetests() {
+  const { data, error } = await supabase.from('runs')
+    .select('id, project_id, kind, status, payload, build, retest_of, output, error, created_at, finished_at')
+    .eq('kind', 'retest').order('created_at', { ascending: false }).limit(200);
+  if (!error) retests = data || [];
+}
+
+// While a Retest is open the screen checks every 5 seconds; when one finishes, the findings reload.
+function schedulePoll() {
+  clearTimeout(pollTimer);
+  if (!openRetests(retests).length) return;
+  pollTimer = setTimeout(async () => {
+    const before = new Set(openRetests(retests).map((r) => r.id));
+    runnerOnline = (await loadRunner()).state === 'online';
+    await loadRetests();
+    const finished = retests.some((r) => before.has(r.id) && !openRetests([r]).length);
+    if (finished) await load();
+    render();
+    schedulePoll();
+  }, RETEST_POLL_MS);
+}
+
+function startRetest(list) {
+  openRetest({
+    findings: list, projects, runs: retests, ownerId: session.user.id,
+    onQueued: async (rows) => {
+      retests = [...rows, ...retests];
+      picked = new Set();
+      render();
+      schedulePoll();
+    },
+  });
 }
 
 // One decision = one update of the row. updated_at must still match what we showed,
@@ -116,8 +162,14 @@ function renderList() {
   $('rows-empty').hidden = list.length > 0;
   $('rows').replaceChildren(...list.map((f) => {
     const on = f.id === selectedId;
+    const tick = canRetest(f, retests) ? el('input', {
+      type: 'checkbox', class: 'fpick', checked: picked.has(f.id), 'aria-label': t('rt.pick', { id: f.test_case_id }),
+      onclick: (e) => e.stopPropagation(),
+      onkeydown: (e) => e.stopPropagation(),
+      onchange: (e) => { if (e.target.checked) picked.add(f.id); else picked.delete(f.id); renderPicked(); },
+    }) : null;
     const li = el('li', { role: 'option', tabindex: '0', 'aria-selected': String(on), class: on ? 'on' : '' },
-      el('div', { class: 'frow-top' }, el('span', { class: 'mono' }, f.test_case_id), el('span', { class: 'ftitle' }, f.title)),
+      el('div', { class: 'frow-top' }, tick, el('span', { class: 'mono' }, f.test_case_id), el('span', { class: 'ftitle' }, f.title)),
       el('div', { class: 'frow-meta' },
         el('span', { class: 'muted' }, projects.get(f.project_id)?.name || '–'),
         el('span', { class: 'muted' }, '·'),
@@ -129,6 +181,13 @@ function renderList() {
     li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
     return li;
   }));
+  renderPicked();
+}
+
+function renderPicked() {
+  const btn = $('retest-picked');
+  btn.hidden = picked.size === 0;
+  btn.textContent = `↻ ${t('rt.selected', { n: picked.size })}`;
 }
 
 // ---------------------------------------------------------------- details
@@ -192,9 +251,58 @@ function actionButtons(f) {
       btn('investigate', 'btn-ai', `✦ ${t('fd.act.investigate')}`, sameStatus('investigate') ? { disabled: true } : {}),
       btn('duplicate', 'btn-secondary', t('fd.act.duplicate')),
       btn('defer', 'btn-secondary', t('fd.act.defer'), sameStatus('defer') ? { disabled: true } : {}),
-      el('button', { type: 'button', class: 'btn btn-sm btn-secondary', disabled: true, title: t('fd.retestLater') }, t('fd.act.retest'))),
+      retestButton(f)),
     block && !isExecutionError(f) && block !== 'already'
       ? el('p', { id: 'verify-why', class: 'hint-warn' }, `⚠ ${t(`fd.block.${block}`)}`) : null);
+}
+
+function retestButton(f) {
+  const why = retestBlock(f, retests);
+  return el('button', {
+    type: 'button', class: 'btn btn-sm btn-secondary', 'data-action': 'retest',
+    disabled: Boolean(why), title: why ? t(`rt.err.${why}`) : t('rt.tip'),
+    onclick: () => startRetest([f]),
+  }, `↻ ${t('fd.act.retest')}`);
+}
+
+const runLink = (f, runId) => el('a', { class: 'mono', href: `plan.html?id=${f.project_id}&run=${runId}` }, String(runId).slice(0, 8));
+
+// The latest Retest request for this finding while it is open or just finished.
+function retestStatus(f) {
+  const run = latestRetestFor(f.id, retests);
+  const state = retestState(run, runnerOnline);
+  if (!state) return null;
+  const open = openRetests([run]).length > 0;
+  if (!open && Date.now() - Date.parse(run.finished_at || run.created_at) > RECENT_MS) return null;
+  const res = state === 'done' ? resultFor(run, f.id) : null;
+  const text = res ? t(`rt.result.${res.result}`) : t(`rt.state.${state}`);
+  const cls = res?.result === 'passed' ? 'ok' : res?.result === 'still_failing' || state === 'error' ? 'bad' : 'info';
+  return el('p', { class: `fnote ${cls}`, role: 'status' }, `↻ ${t('rt.status', { build: run.build?.version || '–' })} `,
+    el('strong', {}, text), ' · ', runLink(f, run.id),
+    res?.reason ? el('span', { class: 'muted' }, ` · ${res.reason}`) : null,
+    state === 'done' && !run.output?.retest?.applied ? el('span', { class: 'muted' }, ` · ${t('rt.notApplied')}`) : null);
+}
+
+function retestSection(f) {
+  const rows = retestHistory(f);
+  if (!rows.length) return null;
+  return section(t('rt.history'), el('table', { class: 'rt-hist' },
+    el('thead', {}, el('tr', {}, el('th', {}, t('rt.col.at')), el('th', {}, t('rt.col.build')), el('th', {}, t('rt.col.result')),
+      el('th', {}, t('rt.col.attempts')), el('th', {}, t('rt.col.run')))),
+    el('tbody', {}, rows.map((l) => el('tr', {},
+      el('td', {}, fmtTime(l.at)), el('td', { class: 'mono' }, l.build || '–'),
+      el('td', {}, fpill(l.result === 'passed' ? ['ok', 'check'] : l.result === 'still_failing' ? ['bad', 'alert'] : ['idle', 'help'], t(`rt.result.${l.result}`))),
+      el('td', { class: 'num' }, `${l.failures ?? 0}/${l.attempts ?? 0}`),
+      el('td', {}, runLink(f, l.run_id)))))));
+}
+
+function fixedNote(f) {
+  if (f.triage_status !== 'fixed') return null;
+  const pass = passedRetest(f);
+  return el('p', { class: 'fnote ok' }, fpill(['ok', 'check'], t('rt.fixedVerified')), ' ',
+    pass ? t('rt.fixedOn', { build: pass.build || '–', at: fmtTime(pass.at) }) : '', ' ',
+    f.run_id ? [t('rt.original'), ' ', runLink(f, f.run_id)] : null,
+    pass ? [' · ', t('rt.passedRun'), ' ', runLink(f, pass.run_id)] : null);
 }
 
 function fieldSelect(f, field, values, labelKey) {
@@ -241,6 +349,8 @@ function renderDetail() {
       el('div', { class: 'row' }, verdictPill(f), conf !== null && fromAI ? tag(t('fd.confidence', { n: conf })) : null,
         statusPill(f.triage_status))),
     monoLine(f),
+    fixedNote(f),
+    retestStatus(f),
     isExecutionError(f) ? el('p', { class: 'fnote err' }, `⚡ ${t('fd.execNote')}`) : null,
     verdict === 'manual' ? el('p', { class: 'fnote info' }, t('fd.manualNote')) : null,
     v.unverified ? el('p', { class: 'fnote warn' }, `⚠ ${t('fd.unverified')}`) : null,
@@ -283,6 +393,8 @@ function renderDetail() {
       el('div', { class: 'grid cols-2', style: 'gap:12px;max-width:420px' },
         fieldSelect(f, 'severity', SEVERITIES, 'fd.severity'), fieldSelect(f, 'priority', PRIORITIES, 'fd.priority')),
       actionButtons(f)),
+
+    retestSection(f),
 
     section(t('fd.audit'), auditList(f)),
   ].filter(Boolean));   // replaceChildren would print a null as text
@@ -332,7 +444,8 @@ function render() {
 }
 
 async function refreshAll() {
-  await Promise.all([loadRunner(), load()]);
+  const [runner] = await Promise.all([loadRunner(), load()]);
+  runnerOnline = runner.state === 'online';
   if (selectedId && !findings.some((f) => f.id === selectedId)) selectedId = null;
   if (!selectedId) {
     const first = sortFindings(findings.filter((f) => matches(f, filters)))[0];
@@ -341,6 +454,7 @@ async function refreshAll() {
   renderFilters();
   render();
   syncUrl();
+  schedulePoll();
 }
 
 session = await boot();
@@ -353,6 +467,10 @@ if (session) {
     renderFilters(); renderList(); syncUrl();
   });
   $('act-form').addEventListener('submit', submitAction);
+  $('retest-picked').addEventListener('click', () => {
+    const list = findings.filter((f) => picked.has(f.id));
+    if (list.length) startRetest(list);
+  });
   $('act-cancel').addEventListener('click', () => { $('act-dialog').close(); pending = null; });
   document.addEventListener('langchange', () => { applyI18n(); renderFilters(); render(); });
   await refreshAll();

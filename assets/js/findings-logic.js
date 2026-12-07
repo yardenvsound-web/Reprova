@@ -41,6 +41,8 @@ export function verifyBlock(f) {
   if (!hasEvidence(f)) return 'no_evidence';
   if (!f.severity) return 'no_severity';
   if (f.triage_status === 'verified') return 'already';
+  // A Retest proved the fix; Verify again would quietly undo that. Reject or Defer still work.
+  if (f.triage_status === 'fixed') return 'fixed';
   return null;
 }
 

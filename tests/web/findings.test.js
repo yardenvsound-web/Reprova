@@ -25,6 +25,7 @@ test('Verify is blocked without evidence, without severity, and always for an ex
   assert.equal(verifyBlock(finding({ severity: null })), 'no_severity');
   assert.equal(verifyBlock(finding({ ai_verdict: { verdict: 'execution_error', evidence_refs: ['ev1'] } })), 'execution_error');
   assert.equal(verifyBlock(finding({ triage_status: 'verified' })), 'already');
+  assert.equal(verifyBlock(finding({ triage_status: 'fixed' })), 'fixed');   // Milestone 6: a retest proved the fix
   // a file kept with the finding is evidence even when the AI listed no refs (manual triage)
   assert.equal(verifyBlock(finding({ ai_verdict: {} })), null);
 });

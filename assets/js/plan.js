@@ -1,6 +1,8 @@
 // F08 Test Plan & Run: edit and approve the plan, Run and Cancel, progress, events and results.
 import { supabase, boot, loadRunner, pill, el, fmtTime, toast, params, t } from './ui.js';
 import { readiness, allReady, ADAPTER_FOR_KIND } from './readiness.js';
+import { canRetest, busyIds } from './retest-logic.js';
+import { openRetest } from './retest-dialog.js';
 
 const $ = (id) => document.getElementById(id);
 const STATES = ['passed', 'failed', 'error', 'blocked', 'skipped', 'flaky'];
@@ -15,6 +17,8 @@ let session;
 let project;
 let catalog = [];
 let runs = [];
+let findings = [];   // this project's findings, for ↻ Retest
+let findingsLoaded = false;
 let viewRunId = params.get('run');
 let runner = { state: 'unknown', keychain: null };
 let editing = -1;
@@ -32,12 +36,22 @@ async function loadProject() {
 
 async function loadRuns() {
   const { data } = await supabase.from('runs')
-    .select('id, kind, status, plan_version, payload, claimed_by, claimed_at, started_at, finished_at, created_at, summary, results, error')
+    .select('id, kind, status, plan_version, build, retest_of, payload, output, claimed_by, claimed_at, started_at, finished_at, created_at, summary, results, error')
     .eq('project_id', project.id).neq('kind', 'runner_heartbeat')
     .order('created_at', { ascending: false }).limit(15);
   runs = data || [];
   if (!viewRunId || !runs.some((r) => r.id === viewRunId)) viewRunId = runs[0]?.id || null;
 }
+
+async function loadFindings() {
+  const { data } = await supabase.from('findings').select('*, runs(id, build, created_at)')
+    .eq('project_id', project.id).in('triage_status', ['verified', 'fixed']);
+  findings = data || [];
+  findingsLoaded = true;
+}
+
+// ↻ Retest: every verified finding of the project with a repro file and no open request.
+const retestable = () => findings.filter((f) => canRetest(f, runs));
 
 // Every change to the plan is saved at once. Changing an approved plan opens a new draft version:
 // the approved version stays what the last run used, and must be approved again before running.
@@ -176,6 +190,19 @@ function renderRunCard() {
   $('run-why').replaceChildren(...reasons.map((r) => el('li', { class: 'no' }, el('span', { 'aria-hidden': 'true' }, '⚠'), el('span', {}, r))));
   if (!reasons.length && runner.state !== 'online') $('run-why').append(el('li', { class: 'no' }, el('span', { 'aria-hidden': 'true' }, 'ⓘ'), el('span', {}, t('run.offline'))));
   $('cancel').disabled = !activeRun() || activeRun().status === 'cancel_requested';
+  const n = retestable().length;
+  $('retest').disabled = n === 0;
+  $('retest').textContent = `↻ ${t('rt.planButton', { n })}`;
+  $('retest').title = n ? t('rt.planTip') : t(busyIds(runs).size ? 'rt.err.already_queued' : 'rt.planNone');
+}
+
+function startRetest() {
+  const list = retestable();
+  if (!list.length) return;
+  openRetest({
+    findings: list, projects: new Map([[project.id, project]]), runs, ownerId: session.user.id,
+    onQueued: async (rows) => { viewRunId = rows[0]?.id || viewRunId; await refreshRuns(); },
+  });
 }
 
 async function startRun() {
@@ -215,7 +242,20 @@ function renderProgress() {
   $('prog-bar').setAttribute('aria-valuemax', String(total));
   $('prog-bar').setAttribute('aria-valuenow', String(done));
   $('prog-counts').replaceChildren(...STATES.map((s) => pill(s, `${t(`state.${s}`)} ${r?.summary?.[s] ?? 0}`)));
-  $('prog-note').textContent = r?.error ? `${t('prog.stopped')}: ${r.error}` : '';
+  const note = [];
+  if (r?.kind === 'retest') {
+    note.push(t('rt.of', { run: r.retest_of ? String(r.retest_of).slice(0, 8) : '–', build: r.build?.version || '–' }));
+    if (r.status === 'done' && !r.output?.retest?.applied) note.push(t('rt.notApplied'));
+  }
+  if (r?.error) note.push(`${t('prog.stopped')}: ${r.error}`);
+  $('prog-note').textContent = note.join(' · ');
+  const outcomes = r?.kind === 'retest' ? (r.output?.retest?.results || []) : [];
+  $('retest-out').hidden = !outcomes.length;
+  $('retest-out').replaceChildren(...outcomes.map((x) => el('li', { class: x.result === 'passed' ? 'ok' : 'no' },
+    el('span', { 'aria-hidden': 'true' }, x.result === 'passed' ? '✓' : x.result === 'still_failing' ? '✗' : '?'),
+    el('span', {}, el('a', { class: 'mono', href: `findings.html?id=${x.finding_id}` }, x.case_id || x.finding_id), ' ',
+      t(`rt.result.${x.result}`), ` · ${x.failures ?? 0}/${x.attempts ?? 0}`,
+      x.reason ? el('span', { class: 'why' }, x.reason) : null))));
 
   const ev = [];
   const line = (at, text, cls = '') => ev.push(el('div', { class: cls },
@@ -248,7 +288,8 @@ function renderProgress() {
   $('history-body').replaceChildren(...runs.map((h) => {
     const s = h.summary || {};
     const tr = el('tr', { class: `click${h.id === viewRunId ? ' selected' : ''}`, tabindex: '0' },
-      el('td', {}, fmtTime(h.started_at || h.created_at)), el('td', {}, pill(h.status)), el('td', { class: 'mono' }, `v${h.plan_version ?? '–'}`),
+      el('td', {}, fmtTime(h.started_at || h.created_at)), el('td', {}, pill(h.status)),
+      el('td', { class: 'mono' }, h.kind === 'retest' ? `↻ ${h.build?.version || t('rt.short')}` : `v${h.plan_version ?? '–'}`),
       el('td', { class: 'num' }, String(s.passed ?? 0)), el('td', { class: 'num' }, String(s.failed ?? 0)),
       el('td', { class: 'num' }, String(s.error ?? 0)), el('td', { class: 'num' }, String(s.flaky ?? 0)));
     const pick = () => { viewRunId = h.id; renderProgress(); };
@@ -274,7 +315,10 @@ function render() {
 async function refreshRuns() {
   clearTimeout(timer);
   runner = await loadRunner();
+  const before = runs.filter((r) => r.kind === 'retest' && ACTIVE.includes(r.status)).map((r) => r.id);
   await loadRuns();
+  // a Retest that just finished changed findings: reload them for the ↻ Retest button
+  if (!findingsLoaded || runs.some((r) => before.includes(r.id) && !ACTIVE.includes(r.status))) await loadFindings();
   render();
   timer = setTimeout(refreshRuns, activeRun() ? 3000 : 15000);
 }
@@ -295,6 +339,7 @@ if (session) {
     });
     $('run').addEventListener('click', startRun);
     $('cancel').addEventListener('click', cancelRun);
+    $('retest').addEventListener('click', startRetest);
     document.addEventListener('langchange', render);
     await refreshRuns();
   } catch (err) {
