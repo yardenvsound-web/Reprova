@@ -195,6 +195,10 @@ test('template: Hebrew text, with ids and paths kept left-to-right', () => {
   assert.match(html, /ממצאים מאומתים/);
   assert.match(html, /<bdi dir="ltr" class="mono">WEB-02<\/bdi>/);
   assert.match(html, /<bdi dir="ltr" class="mono">WEB-02\.png<\/bdi>/);
+  // a Latin name ending in a period keeps the period at its end in RTL (found in the acceptance PDF)
+  const named = toHTML(content({ language: 'he', snapshot: { ...content().snapshot, project: { name: 'Demo API', client: 'Demo CRM Inc.' } } }));
+  assert.match(named, /<dd><bdi>Demo CRM Inc\.<\/bdi><\/dd>/);
+  assert.match(named, /<h1>[^<]* · <bdi>Demo API<\/bdi><\/h1>/);
 });
 
 test('template: text is escaped, a draft says so, and embedded screenshots appear', () => {

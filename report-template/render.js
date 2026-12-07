@@ -147,7 +147,7 @@
     const build = snap?.build?.version || snap?.runs?.[snap.runs.length - 1]?.build?.version || '';
     const approved = content?.status === 'approved';
     const meta = [
-      [t.client, esc(p.client)], [t.product, esc(p.name)],
+      [t.client, auto(p.client || '')], [t.product, auto(p.name || '')],
       [t.version, ltr('v' + (content?.version ?? ''))], [t.build, build ? ltr(build) : esc(t.none)],
       [t.date, fmtDate(content?.approved_at || content?.created_at, lang)],
       [t.prepared_by, ltr(content?.approved_by || content?.created_by || '', 'plain')],
@@ -155,7 +155,7 @@
 
     const head = `<header class="cover">
       <div class="brand">Reprova</div>
-      <h1>${esc(t.title)}${p.name ? ` · ${esc(p.name)}` : ''}</h1>
+      <h1>${esc(t.title)}${p.name ? ` · ${auto(p.name)}` : ''}</h1>
       <p class="state ${approved ? 'ok' : 'draft'}">${esc(approved ? `${t.approved} · ${fmtDate(content.approved_at, lang)}` : t.draft)}</p>
       <dl class="meta">${meta}</dl>
       <p class="note">${esc(t.only_verified)}</p>

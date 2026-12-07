@@ -27,6 +27,11 @@ html, body { margin: 0; background: #EEF1F8; color: var(--navy); font: 11pt/1.55
 
 h1 { font-size: 22pt; line-height: 1.2; margin: 6px 0 4px; letter-spacing: -.01em; }
 h2 { font-size: 14pt; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--line); }
+/* a heading never ends a page: it moves to the next page with what follows it */
+h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
+h2 + *, h4 + * { break-before: avoid; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
 h3 { font-size: 12pt; margin: 0; }
 h4 { font-size: 9.5pt; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 12px 0 4px; }
 :root[dir="rtl"] h4 { text-transform: none; letter-spacing: 0; }

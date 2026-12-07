@@ -70,6 +70,50 @@ python -m reprova_runner check                # sign in, heartbeat, ping n8n
 python -m reprova_runner run                  # keep it running
 ```
 
+## Milestone 5 setup (once)
+1. **Supabase:** run `supabase/m5.sql` in the SQL editor. It adds the trigger `projects_reports_locked`
+   (an approved report version cannot be changed, only its PDF paths) and demo report versions.
+   `schema.sql` and `seed.sql` hold the same, for a fresh project.
+2. **Runner:** nothing new to install. `report_pdf` jobs use the Chromium that Playwright already has,
+   and `report-template/` from this repo.
+
+## Milestone 5 walkthrough
+1. Findings: Verify the findings that belong in the report (a severity first).
+2. Reports (or *Build report →* on Findings, or a Projects at risk line on the Dashboard): open the
+   project. A draft is prefilled from the data; write Scope, Exclusions & limits, Risks and
+   Recommendations. Options: report language (English by default, Hebrew right-to-left) and
+   *Include fix prompts* (off by default). The preview is the same template as the PDF.
+3. **Approve report** locks the version. **Edit** makes a new draft version; the approved one stays.
+4. **Export PDF** queues a `report_pdf` run. With the runner off the screen shows
+   *Queued · waiting for runner*; when it is up the PDF is made and **Download PDF** appears.
+   Up to 2 screenshots per finding are embedded (the top screen of each, as JPEG); the rest of the
+   evidence is listed by name.
+5. Dashboard: *Reports awaiting approval* counts projects whose latest version is a draft.
+   *Projects at risk* lists, worst first: a verified Critical/High finding in no approved report;
+   the last run ended in an execution error; findings waiting for verification over 3 days; a PDF
+   request waiting over an hour.
+
+## Milestone 5 Definition of Done
+Checked on 07.12.2026 (the MVP acceptance test):
+- [x] Only `verified` findings are issues in the report. Plugin v1 has PLG-03 and PLG-08; the suspected
+      PLG-91 and the execution errors PLG-14 and PLG-92 are left out (`tests/web/report.test.js` too).
+- [x] Every finding in the report lists its evidence and the decision line "Verified by … on …".
+- [x] With *Include fix prompts* off there is no fix prompt in the PDF or its HTML (Plugin v1;
+      `runner/tests/test_pdf.py`). With it on, it is there (Customer API v1, Booking Web v2).
+- [x] The Hebrew report (Customer API v1) is right-to-left; IDs, targets, file names and the prompt
+      stay left-to-right. A Latin client name ending in a period kept it in the wrong place; fixed.
+- [x] Export PDF with the runner off showed *Queued · waiting for runner*; `python -m reprova_runner once`
+      then made the PDF, and Download PDF returned the file.
+- [x] An approved version is locked: an UPDATE as the operator role is refused by the trigger
+      ("report version 1 is approved and locked"). Edit on Plugin v1 made a v2 draft with the same text;
+      v1 stayed approved with its PDF.
+- [x] The three demo projects went through the whole flow: Booking Web v2 (English, fix prompts),
+      Customer API v1 (Hebrew, fix prompts), Plugin v1 (English, no prompts), each with a PDF.
+- [x] No credentials found: the repo (`git grep` for keys, tokens, passwords, JWTs; only the Supabase
+      anon key, which is public by design), Supabase (`projects`, `runs`, `findings`; the heartbeat's
+      `"api_key": true` is a presence flag), and the three PDFs and HTML files, also checked against the
+      real Keychain values without printing them.
+
 ## Milestone 4 setup (once)
 1. **Supabase:** run `supabase/m4.sql` in the SQL editor. It adds the findings index and 11 demo findings,
    one in every triage status and verdict (fingerprints `demo-fp-*`; running it again resets only those).

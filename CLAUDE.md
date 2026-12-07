@@ -48,7 +48,7 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
 - Milestone 4 stage 5 (F09) done 07.12.2026: `findings.html`, `assets/js/findings.js`, rules in `assets/js/findings-logic.js` (tested in `tests/web/findings.test.js`). Filter `?status=awaiting` = pending + needs_manual_triage (for the Dashboard card). Decisions save with `.eq('updated_at', …)`, so a change made meanwhile is never overwritten. `m4.sql` ran in Supabase (column order and the API demo run ids were fixed first).
 - Milestone 4 stage 6 done 07.12.2026: Dashboard card "Findings awaiting verification" (count, confirmed / suspected split, opens `findings.html?status=awaiting`) and the hero line "N findings are waiting for verification". The Flaky column in Recent runs already came from `runs.summary`. The Reports card waits for Milestone 5.
 - Milestone 4 stage 7 done 07.12.2026: every DoD item checked live (README, "Milestone 4 Definition of Done"). Approved; Milestone 5 builds on it.
-- Milestone 5 (approved report, end of the MVP): **in progress** on branch `milestone-5`. Plan: `../Reprova/MILESTONE-5-PLAN.md`.
+- Milestone 5 (approved report, end of the MVP): **done, waiting for the operator's approval** on branch `milestone-5`. Plan: `../Reprova/MILESTONE-5-PLAN.md`.
   Decisions taken with the operator on 07.12.2026: the operator writes the text sections (code prefills a draft from data, no AI);
   up to 2 screenshots embedded per finding in the PDF, other evidence listed; PDF only for an approved version;
   Projects at risk = the four rules in the plan; an approved version is locked by a trigger, not only by the UI.
@@ -68,6 +68,11 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   Stage 5 done 07.12.2026: Dashboard card "Reports awaiting approval" (projects whose latest version is a draft),
   Projects at risk (`assets/js/dashboard-logic.js`, the 4 rules, worst reason first, closed projects left out; "last run"
   = latest test_run/retest; tests in tests/web/dashboard.test.js) and the hero line. The demo data has no project at risk.
+  Stage 6 done 07.12.2026 (MVP acceptance, README "Milestone 5 Definition of Done"): with the operator's approval
+  API-91, PLG-03 (High) and PLG-08 (Medium) were verified, Customer API v1 (he, prompts) and Plugin v1 (en, no
+  prompts) approved and exported. Demo state now: Booking Web v1+v2 approved (PDF v2), Customer API v1 approved
+  (PDF he), Plugin v1 approved (PDF) + v2 draft (from the Edit test). Fixed on the way: <bdi> on client/product
+  names (RTL period), headings kept with their content in print. Milestone 5 waits for the operator's approval.
   Stage 1 done 07.12.2026: `supabase/m5.sql` (trigger `projects_reports_locked`, demo reports) ran in Supabase.
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
   Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error
