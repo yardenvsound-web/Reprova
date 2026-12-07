@@ -83,13 +83,15 @@ create policy findings_runner_update on public.findings
 
 -- The runner may change only ai_verdict, repro and occurrences on a finding.
 -- RLS is row-level, so the column limit is enforced with a trigger.
+-- Only direct updates are limited (current_user = authenticated). record_retest (Milestone 6) is a
+-- security definer function, so it may mark a finding fixed after its own checks.
 create or replace function public.findings_runner_columns_guard()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
-  if public.app_role() = 'runner' then
+  if public.app_role() = 'runner' and current_user = 'authenticated' then
     if (to_jsonb(new) - array['ai_verdict', 'repro', 'occurrences', 'updated_at'])
        is distinct from
        (to_jsonb(old) - array['ai_verdict', 'repro', 'occurrences', 'updated_at']) then
@@ -103,6 +105,115 @@ $$;
 drop trigger if exists findings_runner_columns on public.findings;
 create trigger findings_runner_columns before update on public.findings
   for each row execute function public.findings_runner_columns_guard();
+
+-- ---------------------------------------------------------------- record_retest
+-- Applies a finished retest to its findings:
+--   passed + verified   -> fixed, audit_trail {actor: system, action: retest_passed}
+--   still_failing       -> stays open; the run is added to occurrences
+--   inconclusive        -> no status change
+--   every result        -> one retest_links entry {run_id, result, build, attempts, failures, at}
+-- Only findings listed in payload.finding_ids of the same project are touched. Calling it twice for
+-- one run changes nothing the second time (a finding that already links the run is skipped).
+-- Returns {fixed, still_failing, inconclusive, skipped}.
+create or replace function public.record_retest(p_run_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r        public.runs%rowtype;
+  item     jsonb;
+  f        public.findings%rowtype;
+  res      text;
+  link     jsonb;
+  now_ts   timestamptz := now();
+  build_v  text;
+  counts   jsonb := '{"fixed":0,"still_failing":0,"inconclusive":0,"skipped":0}'::jsonb;
+  ids      jsonb;
+begin
+  if public.app_role() not in ('runner', 'admin') then
+    raise exception 'record_retest: not allowed';
+  end if;
+
+  select * into r from public.runs where id = p_run_id;
+  if not found then
+    raise exception 'record_retest: run % not found', p_run_id;
+  end if;
+  if r.kind <> 'retest' then
+    raise exception 'record_retest: run % is not a retest', p_run_id;
+  end if;
+  if r.status <> 'done' then
+    raise exception 'record_retest: run % is %, not done', p_run_id, r.status;
+  end if;
+  if public.app_role() = 'admin' and r.owner_id <> auth.uid() then
+    raise exception 'record_retest: not allowed';
+  end if;
+
+  ids     := coalesce(r.payload -> 'finding_ids', '[]'::jsonb);
+  build_v := coalesce(r.build ->> 'version', '');
+
+  for item in select value from jsonb_array_elements(coalesce(r.output -> 'retest' -> 'results', '[]'::jsonb))
+  loop
+    res := item ->> 'result';
+    if res not in ('passed', 'still_failing', 'inconclusive') or not (ids ? (item ->> 'finding_id')) then
+      counts := jsonb_set(counts, '{skipped}', to_jsonb((counts ->> 'skipped')::int + 1));
+      continue;
+    end if;
+
+    select * into f from public.findings
+     where id = (item ->> 'finding_id')::uuid and project_id = r.project_id
+     for update;
+    if not found or jsonb_path_exists(f.retest_links, '$[*] ? (@.run_id == $id)',
+                                      jsonb_build_object('id', p_run_id::text)) then
+      counts := jsonb_set(counts, '{skipped}', to_jsonb((counts ->> 'skipped')::int + 1));
+      continue;
+    end if;
+
+    link := jsonb_build_object('run_id', p_run_id, 'result', res, 'build', build_v,
+                               'attempts', coalesce((item ->> 'attempts')::int, 0),
+                               'failures', coalesce((item ->> 'failures')::int, 0),
+                               'at', now_ts);
+
+    if res = 'passed' and f.triage_status = 'verified' then
+      update public.findings
+         set triage_status = 'fixed',
+             retest_links  = retest_links || jsonb_build_array(link),
+             audit_trail   = audit_trail || jsonb_build_array(jsonb_build_object(
+                               'at', now_ts, 'actor', 'system', 'action', 'retest_passed',
+                               'from', 'verified', 'to', 'fixed',
+                               'note', 'Retest ' || p_run_id::text || case when build_v <> '' then ' · build ' || build_v else '' end)),
+             updated_at    = now_ts
+       where id = f.id;
+      counts := jsonb_set(counts, '{fixed}', to_jsonb((counts ->> 'fixed')::int + 1));
+    elsif res = 'still_failing' then
+      update public.findings
+         set retest_links = retest_links || jsonb_build_array(link),
+             occurrences  = case when occurrences ? p_run_id::text then occurrences
+                                 else occurrences || jsonb_build_array(p_run_id::text) end,
+             audit_trail  = audit_trail || jsonb_build_array(jsonb_build_object(
+                               'at', now_ts, 'actor', 'system', 'action', 'retest_failed',
+                               'from', f.triage_status, 'to', f.triage_status,
+                               'note', 'Retest ' || p_run_id::text || case when build_v <> '' then ' · build ' || build_v else '' end)),
+             updated_at   = now_ts
+       where id = f.id;
+      counts := jsonb_set(counts, '{still_failing}', to_jsonb((counts ->> 'still_failing')::int + 1));
+    else
+      -- inconclusive, or passed on a finding that is no longer verified: link only
+      update public.findings
+         set retest_links = retest_links || jsonb_build_array(link),
+             updated_at   = now_ts
+       where id = f.id;
+      counts := jsonb_set(counts, '{inconclusive}', to_jsonb((counts ->> 'inconclusive')::int + 1));
+    end if;
+  end loop;
+
+  return counts;
+end;
+$$;
+
+revoke all on function public.record_retest(uuid) from public, anon;
+grant execute on function public.record_retest(uuid) to authenticated;
 
 -- ---------------------------------------------------------------- storage
 drop policy if exists storage_admin_read    on storage.objects;
