@@ -158,3 +158,37 @@ def test_real_render_direction_and_prompt(lang, direction):
     assert 'class="shot"' in html
     standalone = pdf.standalone_html(html)
     assert "<style>" in standalone and 'href="report.css"' not in standalone and "render.js" not in standalone
+
+
+def long_screenshot():
+    """A real full-page Playwright capture of a 1280-wide, 4000-tall page."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(headless=True)
+        p = b.new_page(viewport={"width": 1280, "height": 720})
+        p.set_content("<body style='margin:0;font:16px sans-serif'>"
+                      + "".join(f"<p style='height:40px;margin:0'>Row {i}: Booking failed with error 500</p>" for i in range(100))
+                      + "</body>")
+        data = p.screenshot(full_page=True)
+        b.close()
+    return data
+
+
+def test_real_long_screenshot_is_cropped_to_one_screen_and_shrunk():
+    chromium_or_skip()
+    import base64
+    from playwright.sync_api import sync_playwright
+    png = long_screenshot()
+    src = "data:image/png;base64," + base64.b64encode(png).decode()
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(headless=True)
+        page = b.new_page()
+        page.goto(pdf.TEMPLATE.as_uri())
+        out = pdf.prepare_shots(page, {"f1/e1": src, "f1/bad": "data:image/png;base64,AAAA"})
+        size = page.evaluate("async (s) => { const i = new Image(); i.src = s; await i.decode(); return [i.naturalWidth, i.naturalHeight]; }",
+                             out["f1/e1"])
+        b.close()
+    assert out["f1/e1"].startswith("data:image/jpeg;base64,")
+    assert size == [1200, 675]
+    assert len(out["f1/e1"]) < len(src) / 2
+    assert out["f1/bad"] == "data:image/png;base64,AAAA"     # undecodable: passed on unchanged

@@ -3,7 +3,8 @@
 The console queues runs {kind: 'report_pdf', payload: {report_version: N}}. The runner:
   1. reads the project and the version; only an approved version gets a PDF (decision 3);
   2. downloads up to 2 screenshots per finding from the evidence bucket (decision 2);
-     a missing screenshot is listed but does not fail the job;
+     a missing screenshot is listed but does not fail the job; each is cropped to its top
+     screen and shrunk to a JPEG in Chromium (prepare_shots), so it stays readable and light;
   3. redacts the text fields with the project's Keychain values and the secret patterns (F05);
   4. renders report-template/report.html, the same template as the preview, in Chromium;
   5. uploads report-<lang>.pdf and report-<lang>.html to reports/<project>/v<N>/ and
@@ -112,6 +113,45 @@ def footer(lang: str) -> str:
             f'text-align:center">{page} <span class="pageNumber"></span> {of} <span class="totalPages"></span></div>')
 
 
+# Screenshots are full-page captures. Squeezed into the 90 mm box of the report, a long page
+# becomes unreadable, so the PDF shows the top screen of each one (the 1280x720 viewport the
+# web adapter uses) at full width, as JPEG; the full file stays in the evidence list.
+SHOT_MAX_WIDTH = 1200
+SHOT_ASPECT = 720 / 1280
+SHOT_QUALITY = 0.85
+
+PREPARE_SHOTS_JS = """async ([images, maxW, aspect, quality]) => {
+  const out = {};
+  for (const [key, src] of Object.entries(images)) {
+    try {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const cropH = Math.min(img.naturalHeight, Math.round(img.naturalWidth * aspect));
+      const scale = Math.min(1, maxW / img.naturalWidth);
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * scale);
+      c.height = Math.round(cropH * scale);
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, c.width, c.height);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, 0, 0, img.naturalWidth, cropH, 0, 0, c.width, c.height);
+      out[key] = c.toDataURL('image/jpeg', quality);
+    } catch (e) {
+      out[key] = src;   // an image Chromium cannot decode is passed on unchanged
+    }
+  }
+  return out;
+}"""
+
+
+def prepare_shots(page, images: dict[str, str]) -> dict[str, str]:
+    if not images:
+        return {}
+    return page.evaluate(PREPARE_SHOTS_JS, [images, SHOT_MAX_WIDTH, SHOT_ASPECT, SHOT_QUALITY])
+
+
 def render_pdf(content: dict, images: dict[str, str]) -> tuple[bytes, str]:
     """Chromium renders the template exactly like the preview iframe. Returns (pdf, html)."""
     from playwright.sync_api import sync_playwright
@@ -122,6 +162,7 @@ def render_pdf(content: dict, images: dict[str, str]) -> tuple[bytes, str]:
         try:
             page = browser.new_page()
             page.goto(TEMPLATE.as_uri(), wait_until="load")
+            images = prepare_shots(page, images)
             page.evaluate("([c, i]) => ReprovaReport.render(c, { images: i })", [content, images])
             page.evaluate("() => document.fonts.ready.then(() => true)")
             page.wait_for_function("() => Array.from(document.images).every((i) => i.complete)")
