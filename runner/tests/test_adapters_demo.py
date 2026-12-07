@@ -106,3 +106,19 @@ def test_api_failure_links_to_one_finding_across_two_runs(api_server, tmp_path):
     assert [f["test_case_id"] for f in rows] == ["API-02"]
     assert rows[0]["occurrences"] == ["run", "run2"]
     assert rows[0]["repro"]["attempts"] == 3 and rows[0]["repro"]["failures"] == 3
+
+
+@pytest.mark.skipif(not chromium_available(), reason="Playwright Chromium is not installed")
+def test_web_failure_keeps_the_screen_at_the_moment_of_failure(web_server, tmp_path):
+    import struct
+    _, row, db = run_plan("web", web_server, tmp_path)
+    paths = row["evidence_paths"]
+    moment = [p for p in paths if p.endswith("t-web_WEB-02_failure.png")]
+    full = [p for p in paths if p.endswith("t-web_WEB-02.png")]
+    assert moment and full
+    assert paths.index(moment[0]) < paths.index(full[0])          # the moment comes first
+    png = next(d for (_, p), d in db.uploads.items() if p == moment[0])
+    width, height = struct.unpack(">II", png[16:24])
+    assert (width, height) == (1280, 720)                          # one screen, not the whole page
+    # a case that passed gets no screenshot at all
+    assert not any("WEB-01" in p and p.endswith(".png") for p in paths)

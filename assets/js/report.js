@@ -5,6 +5,7 @@ import { supabase, boot, loadRunner, el, icon, fmtTime, toast, params, t } from 
 import {
   SECTION_KEYS, buildSnapshot, draftSections, latestVersion, latestApproved, newDraft,
   approveBlock, approvePatch, replaceVersion, exportBlock, renderContent, pdfRunFor, pdfUpdates, pdfState,
+  pickShots,
 } from './report-logic.js';
 
 const $ = (id) => document.getElementById(id);
@@ -237,7 +238,7 @@ async function loadImages() {
   images = {};
   const want = [];
   for (const f of work?.snapshot?.findings || []) {
-    for (const e of (f.evidence || []).filter((x) => x.kind === 'screenshot').slice(0, SHOTS_PER_FINDING)) {
+    for (const e of pickShots(f.evidence, SHOTS_PER_FINDING)) {
       want.push({ key: `${f.id}/${e.id}`, path: e.path });
     }
   }

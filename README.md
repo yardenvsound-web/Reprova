@@ -86,8 +86,9 @@ python -m reprova_runner run                  # keep it running
 3. **Approve report** locks the version. **Edit** makes a new draft version; the approved one stays.
 4. **Export PDF** queues a `report_pdf` run. With the runner off the screen shows
    *Queued · waiting for runner*; when it is up the PDF is made and **Download PDF** appears.
-   Up to 2 screenshots per finding are embedded (the top screen of each, as JPEG); the rest of the
-   evidence is listed by name.
+   Up to 2 screenshots per finding are embedded: first the screen at the moment of failure (the Web
+   adapter scrolls to the failing step's element and outlines it in red, `<case>_failure.png`), then the
+   top screen of the full-page capture (`<case>.png`), both as JPEG. The rest of the evidence is listed by name.
 5. Dashboard: *Reports awaiting approval* counts projects whose latest version is a draft.
    *Projects at risk* lists, worst first: a verified Critical/High finding in no approved report;
    the last run ended in an execution error; findings waiting for verification over 3 days; a PDF
@@ -107,6 +108,10 @@ Checked on 07.12.2026 (the MVP acceptance test):
 - [x] An approved version is locked: an UPDATE as the operator role is refused by the trigger
       ("report version 1 is approved and locked"). Edit on Plugin v1 made a v2 draft with the same text;
       v1 stayed approved with its PDF.
+- [x] A failed or errored Web case keeps the screen at the moment of failure (1280×720, the failing
+      element scrolled into view and outlined), and the report and PDF show it first
+      (`runner/tests/test_adapters_demo.py`, `test_pdf.py`, `report.test.js`). Added at the operator's
+      request after the first acceptance round; findings created before it keep their full-page shots.
 - [x] The three demo projects went through the whole flow: Booking Web v2 (English, fix prompts),
       Customer API v1 (Hebrew, fix prompts), Plugin v1 (English, no prompts), each with a PDF.
 - [x] No credentials found: the repo (`git grep` for keys, tokens, passwords, JWTs; only the Supabase

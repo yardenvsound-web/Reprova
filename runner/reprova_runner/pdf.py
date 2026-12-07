@@ -76,13 +76,23 @@ def redact_content(content: dict, redactor: Redactor) -> dict:
     return c
 
 
+def pick_shots(evidence: list[dict], n: int = SHOTS_PER_FINDING) -> list[dict]:
+    """The screenshots a report shows: the screen at the moment of failure first, then the full page.
+    Same rule as pickShots() in assets/js/report-logic.js."""
+    shots = [e for e in evidence if e.get("kind") == "screenshot"]
+    moment = [e for e in shots if str(e.get("path", "")).endswith("_failure.png")]
+    full = [e for e in shots if e not in moment]
+    first = moment[:1] + full[:1]
+    rest = [e for e in moment[1:] + full[1:]]
+    return (first + rest)[:n]
+
+
 def collect_images(content: dict, download: Callable[[str, str], bytes]) -> tuple[dict[str, str], list[str]]:
     """Data URIs for the first screenshots of each finding, keyed "<finding>/<evidence>"."""
     images: dict[str, str] = {}
     missing: list[str] = []
     for f in (content.get("snapshot") or {}).get("findings") or []:
-        shots = [e for e in f.get("evidence") or [] if e.get("kind") == "screenshot"][:SHOTS_PER_FINDING]
-        for e in shots:
+        for e in pick_shots(f.get("evidence") or []):
             path = str(e.get("path") or "")
             try:
                 data = download("evidence", path)

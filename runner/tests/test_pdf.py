@@ -192,3 +192,15 @@ def test_real_long_screenshot_is_cropped_to_one_screen_and_shrunk():
     assert size == [1200, 675]
     assert len(out["f1/e1"]) < len(src) / 2
     assert out["f1/bad"] == "data:image/png;base64,AAAA"     # undecodable: passed on unchanged
+
+
+def test_pick_shots_puts_the_moment_of_failure_first():
+    ev = [{"id": "a", "kind": "log", "path": "x/t_W.log"},
+          {"id": "b", "kind": "screenshot", "path": "x/t_W.png"},
+          {"id": "c", "kind": "screenshot", "path": "x/t_W_failure.png"},
+          {"id": "d", "kind": "screenshot", "path": "x/t_W_try2.png"},
+          {"id": "e", "kind": "screenshot", "path": "x/t_W_try2_failure.png"}]
+    assert [e["id"] for e in pdf.pick_shots(ev)] == ["c", "b"]
+    assert [e["id"] for e in pdf.pick_shots(ev, 4)] == ["c", "b", "e", "d"]
+    # older findings have full-page shots only
+    assert [e["id"] for e in pdf.pick_shots([ev[1], ev[3]])] == ["b", "d"]

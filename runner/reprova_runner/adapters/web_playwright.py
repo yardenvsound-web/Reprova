@@ -6,6 +6,11 @@ Case steps:
   {"action": "fill", "selector": "#password", "secret": "demo_web_login"}   value from the Keychain
   {"action": "click", "selector": "button[type=submit]"}
   {"action": "assert_text", "selector": "#message", "contains": "Please enter"}
+
+When a case fails or errors, two screenshots are kept:
+  <case>_failure.png  the screen at the moment of failure: the element of the failing step is scrolled
+                      into view and outlined in red (when it exists). The report shows this one first.
+  <case>.png          the whole page, top to bottom.
 """
 from __future__ import annotations
 
@@ -68,9 +73,11 @@ class WebPlaywrightAdapter(TestAdapter):
         context.tracing.start(screenshots=True, snapshots=True, sources=False)
         state, actual, expected, exec_error = "passed", "Assertions passed", case.get("expected", ""), ""
         evidence: list[str] = []
+        focus = None   # selector of the step being run, to show it in the failure screenshot
         try:
             for step in case.get("steps", []):
                 op = step.get("action")
+                focus = step.get("selector")
                 if op == "goto":
                     url = self.base_url + step.get("path", "/")
                     lines.append(f"goto {url}")
@@ -110,6 +117,13 @@ class WebPlaywrightAdapter(TestAdapter):
             except Exception:
                 pass
             if state in ("failed", "error"):
+                moment = self.safe_name(case["id"], attempt, "_failure.png")
+                try:
+                    self._show(page, focus)
+                    page.screenshot(path=str(moment), full_page=False, timeout=self.step_timeout_ms)
+                    evidence.append(moment.name)
+                except Exception:
+                    pass
                 shot = self.safe_name(case["id"], attempt, ".png")
                 try:
                     page.screenshot(path=str(shot), full_page=True)
@@ -124,6 +138,20 @@ class WebPlaywrightAdapter(TestAdapter):
         return self.result(case, state, expected=expected, actual=actual, execution_error=exec_error,
                            duration_ms=round((perf_counter() - t0) * 1000), started_at=started_at,
                            finished_at=now_iso(), evidence=evidence)
+
+    @staticmethod
+    def _show(page, selector):
+        """Scroll the failing step's element into view and outline it. Missing element: leave the screen as is."""
+        if not selector:
+            return
+        try:
+            el = page.locator(selector).first
+            if el.count() == 0:
+                return
+            el.scroll_into_view_if_needed(timeout=1000)
+            el.evaluate("(n) => { n.style.outline = '3px solid #EF4444'; n.style.outlineOffset = '2px'; }", timeout=1000)
+        except Exception:
+            pass
 
     def cleanup(self):
         for closer in (getattr(self._browser, "close", None), getattr(self._pw, "stop", None)):

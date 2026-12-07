@@ -238,6 +238,15 @@ export function exportBlock(report, runs = []) {
 }
 
 // What render() in report-template/render.js needs.
+// The screenshots a report shows: the screen at the moment of failure first, then the full page.
+// Same rule as pick_shots() in runner/reprova_runner/pdf.py.
+export function pickShots(evidence, n = 2) {
+  const shots = (evidence || []).filter((e) => e.kind === 'screenshot');
+  const moment = shots.filter((e) => String(e.path || '').endsWith('_failure.png'));
+  const full = shots.filter((e) => !moment.includes(e));
+  return [...moment.slice(0, 1), ...full.slice(0, 1), ...moment.slice(1), ...full.slice(1)].slice(0, n);
+}
+
 export function renderContent(report) {
   return {
     version: report.version, status: report.status, language: report.language,

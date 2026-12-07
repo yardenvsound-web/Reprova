@@ -240,3 +240,14 @@ test('PDF state: waiting when queued and the runner is offline, then ready', () 
   assert.equal(pdfState(v, { id: 'r', status: 'error' }, true), 'error');
   assert.equal(pdfState({ ...v, pdf_path: 'x.pdf', pdf_run_id: 'r' }, { id: 'r', status: 'done', output: { pdf_path: 'x.pdf' } }, false), 'ready');
 });
+
+import { pickShots } from '../../assets/js/report-logic.js';
+
+test('screenshots: the moment of failure first, then the full page (same rule as pdf.py)', () => {
+  const ev = [{ id: 'a', kind: 'log', path: 'x/t_W.log' }, { id: 'b', kind: 'screenshot', path: 'x/t_W.png' },
+    { id: 'c', kind: 'screenshot', path: 'x/t_W_failure.png' }, { id: 'd', kind: 'screenshot', path: 'x/t_W_try2.png' },
+    { id: 'e', kind: 'screenshot', path: 'x/t_W_try2_failure.png' }];
+  assert.deepEqual(pickShots(ev).map((e) => e.id), ['c', 'b']);
+  assert.deepEqual(pickShots(ev, 4).map((e) => e.id), ['c', 'b', 'e', 'd']);
+  assert.deepEqual(pickShots([ev[1], ev[3]]).map((e) => e.id), ['b', 'd']);
+});

@@ -73,6 +73,9 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   prompts) approved and exported. Demo state now: Booking Web v1+v2 approved (PDF v2), Customer API v1 approved
   (PDF he), Plugin v1 approved (PDF) + v2 draft (from the Edit test). Fixed on the way: <bdi> on client/product
   names (RTL period), headings kept with their content in print. Milestone 5 waits for the operator's approval.
+  Added after acceptance at the operator's request (07.12.2026): the Web adapter also saves `<case>_failure.png`
+  (the viewport at the moment of failure, failing element scrolled into view and outlined red); report and PDF
+  pick it first (pickShots / pick_shots). Existing findings keep their evidence (linking only adds occurrences).
   Stage 1 done 07.12.2026: `supabase/m5.sql` (trigger `projects_reports_locked`, demo reports) ran in Supabase.
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
   Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error
