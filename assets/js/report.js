@@ -194,6 +194,7 @@ async function onExport() {
   runs.push(data);
   toast(t('rp.queued'));
   renderPdf();
+  renderActions();
   startPolling();
 }
 
@@ -224,6 +225,7 @@ async function poll() {
   await syncPdf();
   renderPdf();
   renderVersions();
+  renderActions();
   if (!pdfRuns().some((x) => ['queued', 'running'].includes(x.status))) stopPolling();
 }
 function startPolling() { if (!pollTimer) pollTimer = setInterval(poll, POLL_MS); }

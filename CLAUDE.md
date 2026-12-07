@@ -54,6 +54,10 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   Projects at risk = the four rules in the plan; an approved version is locked by a trigger, not only by the UI.
   Report language: English by default (from `projects.report_language`), Hebrew (RTL) as an option per version.
   (For a short while on 07.12.2026 reports were English only; the operator reversed that the same day.)
+  Stage 3 done 07.12.2026: `report.html` + `assets/js/report.js` (list view; ?project=ID&v=N; Save with
+  `.eq('updated_at', …)`; Approve dialog; Edit = new draft; Export inserts `runs` kind=report_pdf; polling every 5 s;
+  the screen copies a finished PDF's path into the version, since the runner may not write projects).
+  Demo state: Booking Web v1 and v2 approved, a report_pdf request for v2 is queued (made while testing).
   Stage 1 done 07.12.2026: `supabase/m5.sql` (trigger `projects_reports_locked`, demo reports) ran in Supabase.
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
   Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error
