@@ -431,5 +431,18 @@
   "rp.block.not_approved": "Only an approved version can be exported.",
   "rp.block.already_queued": "A PDF for this version is already in the queue.",
   "fd.toReport": "Build report →",
-  "rp.reportLang": "Report language"
+  "rp.reportLang": "Report language",
+  "kpi.reports": "Reports awaiting approval",
+  "kpi.reportsSub": "Drafts to review",
+  "dash.reports": "{n} reports are waiting for approval",
+  "dash.reportsOne": "1 report is waiting for approval",
+  "dash.risk": "Projects at risk",
+  "dash.riskNone": "No project is at risk.",
+  "risk.unreported_severe": "{n} verified Critical/High findings are not in an approved report",
+  "risk.unreported_severeOne": "1 verified Critical/High finding is not in an approved report",
+  "risk.last_run_error": "The last run ended with an execution error",
+  "risk.stale_findings": "{n} findings have waited for verification for more than 3 days",
+  "risk.stale_findingsOne": "1 finding has waited for verification for more than 3 days",
+  "risk.pdf_waiting": "A PDF request has waited for more than an hour",
+  "risk.more": "+{n} more"
 }

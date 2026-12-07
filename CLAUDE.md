@@ -65,6 +65,9 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   free text redacted, IDs/dates/approver kept; fix prompt removed when the switch is off; Chromium renders
   report-template/report.html from file://; uploads report-<lang>.pdf and a standalone .html to the reports bucket;
   output {pdf_path, html_path, pages, bytes, language, screenshots, missing_screenshots}). `db.download()` added.
+  Stage 5 done 07.12.2026: Dashboard card "Reports awaiting approval" (projects whose latest version is a draft),
+  Projects at risk (`assets/js/dashboard-logic.js`, the 4 rules, worst reason first, closed projects left out; "last run"
+  = latest test_run/retest; tests in tests/web/dashboard.test.js) and the hero line. The demo data has no project at risk.
   Stage 1 done 07.12.2026: `supabase/m5.sql` (trigger `projects_reports_locked`, demo reports) ran in Supabase.
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
   Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error

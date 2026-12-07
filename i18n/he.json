@@ -431,5 +431,18 @@
   "rp.block.not_approved": "רק גרסה מאושרת יוצאת ל-PDF.",
   "rp.block.already_queued": "PDF לגרסה הזו כבר נמצא בתור.",
   "fd.toReport": "לבניית הדו״ח ←",
-  "rp.reportLang": "שפת הדו״ח"
+  "rp.reportLang": "שפת הדו״ח",
+  "kpi.reports": "דו״חות שממתינים לאישור",
+  "kpi.reportsSub": "טיוטות לבדיקה",
+  "dash.reports": "{n} דו״חות ממתינים לאישור",
+  "dash.reportsOne": "דו״ח אחד ממתין לאישור",
+  "dash.risk": "פרויקטים בסיכון",
+  "dash.riskNone": "אין פרויקט בסיכון.",
+  "risk.unreported_severe": "{n} ממצאים מאומתים בחומרה Critical/High לא נכללים בדו״ח מאושר",
+  "risk.unreported_severeOne": "ממצא מאומת אחד בחומרה Critical/High לא נכלל בדו״ח מאושר",
+  "risk.last_run_error": "ההרצה האחרונה הסתיימה בשגיאת הרצה",
+  "risk.stale_findings": "{n} ממצאים ממתינים לאימות יותר מ-3 ימים",
+  "risk.stale_findingsOne": "ממצא אחד ממתין לאימות יותר מ-3 ימים",
+  "risk.pdf_waiting": "בקשת PDF ממתינה יותר משעה",
+  "risk.more": "ועוד {n}"
 }

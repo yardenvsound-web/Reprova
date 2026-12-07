@@ -254,3 +254,14 @@ a.kpi { text-decoration: none; color: inherit; display: block; }
   .rnav { position: static; }
   .rpreview iframe { height: 70vh; min-height: 420px; }
 }
+
+/* Milestone 5: Dashboard, Projects at risk */
+.risk-list { list-style: none; margin: 0; padding: 0; }
+.risk-list li { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--line); }
+.risk-list li:first-child { border-top: 0; }
+.risk-list .risk-name { font-weight: 600; min-width: 160px; color: inherit; text-decoration: none; }
+.risk-list .risk-name:hover { text-decoration: underline; }
+.risk-list .risk-why { flex: 1; min-width: 0; }
+.risk-list .risk-why a { color: inherit; }
+.risk-list .risk-more { font-size: 12px; }
+@media (max-width: 768px) { .risk-list li { flex-wrap: wrap; row-gap: 4px; } .risk-list .risk-name { min-width: 0; flex: 1; } .risk-list .risk-why { flex-basis: 100%; order: 3; } }
