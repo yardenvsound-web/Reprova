@@ -54,6 +54,11 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   Projects at risk = the four rules in the plan; an approved version is locked by a trigger, not only by the UI.
   Stage 1 done 07.12.2026: `supabase/m5.sql` (trigger `projects_reports_locked`, demo reports) ran in Supabase.
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
+  Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error
+  findings only, each with evidence and the latest Verify from audit_trail; coverage per methodology; untested cases and
+  parts; draftSections; version rules) and `report-template/` (report.html, report.css, render.js). render.js is a
+  classic script (no import/export) with the en/he strings inside, so the same file runs in a page, in Playwright from
+  file:// and in node --test. `toHTML(content, {images})` is pure; with fix prompts off the prompt is never built.
 - Decisions taken with the operator for Milestone 2 (not spelled out in the spec):
   1. The runner reports which client `secret_refs` exist in the Keychain (names only) on its
      heartbeat row, in `runs.output`; Readiness reads it. Runner offline means "not checked".
