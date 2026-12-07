@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reprova · Report</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="logo" data-i18n="app.name">Reprova</div>
+    <nav class="nav" aria-label="Main">
+      <a href="index.html" data-i18n="nav.dashboard">Dashboard</a>
+      <a href="project.html" data-i18n="nav.projects">Projects</a>
+      <a href="findings.html" data-i18n="nav.findings">Findings</a>
+      <a href="report.html" aria-current="page" data-i18n="nav.reports">Reports</a>
+    </nav>
+    <div class="spacer"></div>
+    <span id="runner-status" class="pill idle" aria-live="polite"><span class="dot"></span><span data-i18n="runner.unknown">Runner not set up</span></span>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang-option="en" data-i18n="lang.en">EN</button>
+      <button type="button" data-lang-option="he" data-i18n="lang.he">עב</button>
+    </div>
+    <button class="btn btn-ghost" id="signout" type="button" data-i18n="nav.signout">Sign out</button>
+  </header>
+
+  <!-- List: every project and its latest report version -->
+  <main id="list-view" hidden>
+    <div class="page-head">
+      <h1 data-i18n="rp.listTitle">Reports</h1>
+      <span class="tag" id="list-filter" hidden></span>
+    </div>
+    <p class="form-error" id="list-error" role="alert"></p>
+    <section class="box">
+      <div class="table-wrap"><table>
+        <thead><tr>
+          <th data-i18n="rp.colProject">Project</th><th data-i18n="rp.colClient">Client</th>
+          <th data-i18n="rp.colVersion">Latest version</th><th data-i18n="rp.colStatus">Status</th>
+          <th data-i18n="rp.colUpdated">Updated</th><th data-i18n="rp.colApproved">Last approved</th>
+        </tr></thead>
+        <tbody id="list-rows"></tbody>
+      </table></div>
+      <p class="muted" id="list-empty" hidden data-i18n="rp.listEmpty">No projects yet.</p>
+    </section>
+  </main>
+
+  <!-- One project's report -->
+  <main id="report-view" hidden>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="project.html" data-i18n="nav.projects">Projects</a> / <a id="crumb-project" href="#"></a> / <span data-i18n="rp.title">Report</span></nav>
+    <div class="page-head">
+      <h1 data-i18n="rp.title">Report</h1>
+      <span id="rp-tag"></span>
+      <div class="actions">
+        <button class="btn btn-secondary" type="button" id="btn-new" hidden data-i18n="rp.newDraft">New draft</button>
+        <button class="btn btn-secondary" type="button" id="btn-edit" hidden data-i18n="rp.edit">Edit</button>
+        <button class="btn btn-secondary" type="button" id="btn-save" hidden data-i18n="rp.save">Save draft</button>
+        <button class="btn btn-primary" type="button" id="btn-approve" hidden data-i18n="rp.approve">Approve report</button>
+        <button class="btn btn-secondary" type="button" id="btn-export" hidden data-i18n="rp.export">Export PDF</button>
+      </div>
+    </div>
+    <p class="form-error" id="page-error" role="alert"></p>
+    <p class="fnote warn" id="rp-why" hidden></p>
+
+    <div class="rgrid">
+      <aside class="box rnav" aria-labelledby="sec-h">
+        <h2 id="sec-h" data-i18n="rp.sections">Sections</h2>
+        <ul class="rsecs" id="sections"></ul>
+        <div id="editor" class="reditor" hidden>
+          <label for="ed-text" id="ed-label"></label>
+          <textarea id="ed-text" rows="8"></textarea>
+          <p class="hint" id="ed-hint"></p>
+        </div>
+        <div id="data-note" class="reditor" hidden>
+          <p class="muted" id="data-text" style="margin:0"></p>
+          <button class="btn btn-ghost btn-sm" type="button" id="btn-refresh" data-i18n="rp.refresh">Refresh data</button>
+        </div>
+      </aside>
+
+      <section class="box rpreview" aria-labelledby="pv-h">
+        <h2 id="pv-h" data-i18n="rp.preview">Preview</h2>
+        <iframe id="preview" src="report-template/report.html" title="Report preview"></iframe>
+      </section>
+
+      <aside class="stack rside">
+        <section class="box" aria-labelledby="opt-h">
+          <h2 id="opt-h" data-i18n="rp.options">Options</h2>
+          <label class="check"><input type="checkbox" id="opt-fix"> <span data-i18n="rp.fixPrompts">Include fix prompts</span></label>
+          <p class="fnote info" style="margin-top:12px" data-i18n="rp.onlyVerified">Only verified findings appear as issues. Suspected findings and execution errors are left out.</p>
+        </section>
+
+        <section class="box" aria-labelledby="ver-h">
+          <h2 id="ver-h" data-i18n="rp.versions">Versions</h2>
+          <div class="table-wrap"><table class="rvers">
+            <thead><tr><th data-i18n="rp.colVer">Ver.</th><th data-i18n="rp.colStatus">Status</th><th data-i18n="rp.colBy">Approved</th></tr></thead>
+            <tbody id="versions"></tbody>
+          </table></div>
+        </section>
+
+        <section class="box" aria-labelledby="pdf-h">
+          <h2 id="pdf-h" data-i18n="rp.pdf">PDF</h2>
+          <div id="pdf-box" class="stack" style="gap:10px"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <dialog id="approve-dialog" aria-labelledby="ap-h">
+    <form method="dialog" id="approve-form">
+      <h2 id="ap-h" data-i18n="rp.approveTitle">Approve this report?</h2>
+      <p id="ap-text" style="margin:0"></p>
+      <div class="foot">
+        <button class="btn btn-ghost btn-sm" value="cancel" data-i18n="common.cancel">Cancel</button>
+        <button class="btn btn-primary btn-sm" value="ok" id="ap-ok" data-i18n="rp.approve">Approve report</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="assets/js/report.js"></script>
+</body>
+</html>
