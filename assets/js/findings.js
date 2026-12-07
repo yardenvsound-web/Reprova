@@ -1,9 +1,9 @@
 // F09 Findings & Triage: list, details, and the operator's decisions (every one goes to audit_trail).
-import { supabase, boot, loadRunner, el, icon, fmtTime, toast, params, t } from './ui.js';
+import { supabase, boot, loadRunner, el, icon, fmtTime, toast, params, t, aiOffTag } from './ui.js';
 import { apply as applyI18n } from './i18n.js';
 import {
   STATUSES, VERDICTS, SEVERITIES, PRIORITIES, ACTIONS,
-  verdictOf, isExecutionError, verifyBlock, checkAction, actionPatch, fieldPatch,
+  verdictOf, isExecutionError, verifyBlock, aiOff, checkAction, actionPatch, fieldPatch,
   readFilters, writeFilters, matches, sortFindings, reproLabel, seenCount, confidencePct,
 } from './findings-logic.js';
 import {
@@ -49,7 +49,7 @@ const selected = () => findings.find((f) => f.id === selectedId) || null;
 // ---------------------------------------------------------------- data
 async function load() {
   const [p, f] = await Promise.all([
-    supabase.from('projects').select('id, name, targets, test_plan').order('name'),
+    supabase.from('projects').select('id, name, targets, test_plan, client').order('name'),
     supabase.from('findings').select('*, runs(id, build, created_at)').order('created_at', { ascending: false }),
     loadRetests(),
   ]);
@@ -172,6 +172,7 @@ function renderList() {
       el('div', { class: 'frow-top' }, tick, el('span', { class: 'mono' }, f.test_case_id), el('span', { class: 'ftitle' }, f.title)),
       el('div', { class: 'frow-meta' },
         el('span', { class: 'muted' }, projects.get(f.project_id)?.name || '–'),
+        aiOff(projects.get(f.project_id)) ? aiOffTag() : null,
         el('span', { class: 'muted' }, '·'),
         el('span', { class: f.severity ? '' : 'muted' }, f.severity ? t(`prio.${f.severity}`) : t('fd.noSeverity')),
         el('span', { class: 'spacer' }),
@@ -339,6 +340,7 @@ function renderDetail() {
   const verdict = verdictOf(f);
   const conf = confidencePct(f);
   const fromAI = verdict !== 'manual' && v.model !== 'code';
+  const noAI = aiOff(projects.get(f.project_id));
   const steps = Array.isArray(f.repro?.steps) ? f.repro.steps : [];
   const evidence = Array.isArray(f.repro?.evidence) ? f.repro.evidence.filter((e) => e && e.path) : [];
   const dupOf = f.duplicate_of ? findings.find((x) => x.id === f.duplicate_of) : null;
@@ -346,13 +348,13 @@ function renderDetail() {
   body.replaceChildren(...[
     el('div', { class: 'fhead' },
       el('div', {}, el('span', { class: 'mono muted' }, f.test_case_id), el('h2', { class: 'ftitle-lg' }, f.title)),
-      el('div', { class: 'row' }, verdictPill(f), conf !== null && fromAI ? tag(t('fd.confidence', { n: conf })) : null,
+      el('div', { class: 'row' }, noAI ? aiOffTag() : null, verdictPill(f), conf !== null && fromAI ? tag(t('fd.confidence', { n: conf })) : null,
         statusPill(f.triage_status))),
     monoLine(f),
     fixedNote(f),
     retestStatus(f),
     isExecutionError(f) ? el('p', { class: 'fnote err' }, `⚡ ${t('fd.execNote')}`) : null,
-    verdict === 'manual' ? el('p', { class: 'fnote info' }, t('fd.manualNote')) : null,
+    verdict === 'manual' ? el('p', { class: 'fnote info' }, t(noAI ? 'ai.offNote' : 'fd.manualNote')) : null,
     v.unverified ? el('p', { class: 'fnote warn' }, `⚠ ${t('fd.unverified')}`) : null,
     dupOf ? el('p', { class: 'fnote' }, t('fd.isDup'), ' ', el('a', { href: `findings.html?id=${dupOf.id}` }, `${dupOf.test_case_id} · ${dupOf.title}`)) : null,
 

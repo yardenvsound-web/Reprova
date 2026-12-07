@@ -198,6 +198,7 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 8px; }
 .fnote.err { background: var(--err-bg); color: var(--err-text); }
 .fnote.info { background: var(--info-bg); color: var(--info-text); }
 .fnote.warn { background: var(--warn-bg); color: var(--warn-text); }
+.tag.ai-off { background: var(--blk-bg); color: var(--blk-text); white-space: nowrap; display: inline-flex; gap: 4px; align-items: center; }
 .fnote.ok { background: var(--pass-bg); color: var(--pass-text); }
 .fnote.bad { background: var(--conf-bg); color: var(--conf-text); }
 .fnote a { color: inherit; }

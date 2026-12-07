@@ -109,7 +109,7 @@
   "lang.name.en": "English",
   "lang.name.he": "Hebrew",
   "f.ai": "AI analysis",
-  "f.aiNote": "Triage through n8n starts in Milestone 4. Off: nothing is sent.",
+  "f.aiNote": "On: each new failure is sent to the AI (n8n) for a suggested verdict. Off: nothing is sent, findings stay Pending, and you triage them by hand. A change applies from the next run.",
   "f.maxMinutes": "Max minutes",
   "f.maxAi": "Max AI $",
   "f.repro": "Repro attempts",
@@ -492,5 +492,8 @@
   "dash.fixed": "{n} findings fixed in the last retest",
   "dash.fixedOne": "1 finding fixed in the last retest",
   "fd.block.fixed": "A retest proved this finding fixed, so it cannot be verified again.",
-  "rp.sec.fixed": "Fixed since last report"
+  "rp.sec.fixed": "Fixed since last report",
+  "ai.off": "AI off",
+  "ai.offTip": "AI triage is off for this client: no finding is sent to n8n.",
+  "ai.offNote": "AI triage is off for this project. Verify manually from the evidence."
 }

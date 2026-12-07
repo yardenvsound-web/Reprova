@@ -57,6 +57,13 @@ export function pill(state, label) {
   return span;
 }
 
+// F29: the "AI off" tag shown on a project that sends nothing to the AI.
+export function aiOffTag(id) {
+  const tag = el('span', { class: 'tag ai-off', title: t('ai.offTip') }, el('span', { 'aria-hidden': 'true' }, '⊘'), t('ai.off'));
+  if (id) tag.id = id;
+  return tag;
+}
+
 // Tiny element builder: el('td', {class: 'mono'}, 'text', child)
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);

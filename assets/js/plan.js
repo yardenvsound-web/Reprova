@@ -1,5 +1,6 @@
 // F08 Test Plan & Run: edit and approve the plan, Run and Cancel, progress, events and results.
-import { supabase, boot, loadRunner, pill, el, fmtTime, toast, params, t } from './ui.js';
+import { supabase, boot, loadRunner, pill, el, fmtTime, toast, params, t, aiOffTag } from './ui.js';
+import { aiOff } from './findings-logic.js';
 import { readiness, allReady, ADAPTER_FOR_KIND } from './readiness.js';
 import { canRetest, busyIds } from './retest-logic.js';
 import { openRetest } from './retest-dialog.js';
@@ -180,6 +181,9 @@ function runBlockers() {
 }
 
 function renderRunCard() {
+  const tag = aiOffTag('ai-tag');
+  tag.hidden = !aiOff(project);
+  $('ai-tag').replaceWith(tag);
   const used = [...new Set((plan().cases || []).map((c) => c.target_id))];
   $('run-targets').textContent = (project.targets || []).filter((tg) => used.includes(tg.id))
     .map((tg) => `${tg.id} · ${tg.location} · ${tg.environment || '–'}`).join('\n') || '–';

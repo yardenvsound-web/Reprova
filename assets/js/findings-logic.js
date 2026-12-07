@@ -24,6 +24,11 @@ export function verdictOf(f) {
   return VERDICTS.includes(v) && v !== 'manual' ? v : 'manual';
 }
 
+// F29: the client's AI switch. Missing means on, like the runner reads it.
+export function aiOff(project) {
+  return project?.client?.ai_enabled === false;
+}
+
 export function isExecutionError(f) {
   return verdictOf(f) === 'execution_error';
 }

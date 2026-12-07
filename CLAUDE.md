@@ -103,6 +103,10 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   retest". Report: buildSnapshot takes coverage, summary and build from the latest test_run (never a retest) and adds
   `fixed` (fixedSince the previous approved version); render.js prints "Fixed since last report" only when non-empty.
   npm test 49/49.
+  Stage 4 done 07.12.2026 (F29): runs.output.ai = on/off; tests/test_ai_switch.py proves 0 webhook calls with the
+  switch off (read once at run start; missing = on). UI: aiOff() in findings-logic.js, aiOffTag() in ui.js, shown in the
+  project header, the Run card and on Findings (row and detail, with "Verify manually" note). The Findings page must
+  select projects.client for this. Demo project with AI off: Demo Support Agent (client "Demo Retail", no plan).
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
   Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error
   findings only, each with evidence and the latest Verify from audit_trail; coverage per methodology; untested cases and

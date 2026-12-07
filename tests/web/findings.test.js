@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   verdictOf, hasEvidence, verifyBlock, checkAction, actionPatch, fieldPatch,
-  readFilters, writeFilters, matches, sortFindings, reproLabel, seenCount, awaitingSummary,
+  readFilters, writeFilters, matches, sortFindings, reproLabel, seenCount, awaitingSummary, aiOff,
 } from '../../assets/js/findings-logic.js';
 
 const AT = '2026-12-07T10:00:00.000Z';
@@ -114,4 +114,12 @@ test('the Dashboard card counts only undecided findings, split by verdict', () =
   ]);
   assert.deepEqual(s, { total: 4, confirmed: 1, suspected: 1, other: 2 });
   assert.deepEqual(awaitingSummary(null), { total: 0, confirmed: 0, suspected: 0, other: 0 });
+});
+
+test('F29: AI is off only when the client switch is explicitly false (missing means on, as in the runner)', () => {
+  assert.equal(aiOff({ client: { ai_enabled: false } }), true);
+  assert.equal(aiOff({ client: { ai_enabled: true } }), false);
+  assert.equal(aiOff({ client: {} }), false);
+  assert.equal(aiOff({}), false);
+  assert.equal(aiOff(undefined), false);
 });

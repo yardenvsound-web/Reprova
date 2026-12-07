@@ -1,5 +1,5 @@
 // F07 Project Setup with F49 Intake and the Readiness checklist. Without ?id: the projects list.
-import { supabase, boot, loadRunner, pill, el, fmtTime, toast, params, t } from './ui.js';
+import { supabase, boot, loadRunner, pill, el, fmtTime, toast, params, t, aiOffTag } from './ui.js';
 import { buildIntake, isOpen, readiness, allReady, requestMessage, validateTargets } from './readiness.js';
 import { currentLang } from './i18n.js';
 
@@ -173,6 +173,9 @@ function renderReadiness() {
 function render() {
   $('crumb-name').textContent = project.name || t('setup.newTitle');
   $('status-tag').textContent = t(`pstatus.${project.status}`);
+  const tag = aiOffTag('ai-tag');
+  tag.hidden = project.client?.ai_enabled !== false;
+  $('ai-tag').replaceWith(tag);
   renderParts();
   renderTestSet();
   renderTargets();
@@ -312,7 +315,7 @@ async function showSetup() {
     project = blankProject();
   }
   fillForm();
-  for (const id of ['f-client', 'f-name', 'f-type', 'f-status', 'f-lang']) {
+  for (const id of ['f-client', 'f-name', 'f-type', 'f-status', 'f-lang', 'f-ai']) {
     $(id).addEventListener('change', () => { readForm(); render(); });
   }
   $('f-name').addEventListener('input', () => { $('crumb-name').textContent = $('f-name').value; });
