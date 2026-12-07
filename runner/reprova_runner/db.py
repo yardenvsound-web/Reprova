@@ -6,6 +6,10 @@ from typing import Any, Protocol
 JOB_KINDS = ("test_run", "retest", "report_pdf")
 
 
+class DuplicateFinding(Exception):
+    """unique(project_id, fingerprint) was violated: the finding already exists."""
+
+
 class Database(Protocol):
     def next_queued(self) -> dict[str, Any] | None: ...
     def update_if_status(self, run_id: str, expected: list[str], fields: dict[str, Any]) -> bool: ...
@@ -15,6 +19,9 @@ class Database(Protocol):
     def get_project(self, project_id: str) -> dict[str, Any] | None: ...
     def project_targets(self) -> list[dict[str, Any]]: ...
     def upload(self, bucket: str, path: str, data: bytes, content_type: str) -> None: ...
+    def find_finding(self, project_id: str, fingerprint: str) -> dict[str, Any] | None: ...
+    def insert_finding(self, row: dict[str, Any]) -> dict[str, Any]: ...
+    def update_finding(self, finding_id: str, fields: dict[str, Any]) -> bool: ...
 
 
 class SupabaseDatabase:
@@ -70,3 +77,22 @@ class SupabaseDatabase:
 
     def upload(self, bucket, path, data, content_type):
         self.c.storage.from_(bucket).upload(path, data, {"content-type": content_type, "upsert": "true"})
+
+    # Milestone 4: findings. RLS + a trigger let the runner change only ai_verdict, repro, occurrences.
+    def find_finding(self, project_id, fingerprint):
+        res = (self.c.table("findings").select("*")
+               .eq("project_id", project_id).eq("fingerprint", fingerprint).limit(1).execute())
+        return res.data[0] if res.data else None
+
+    def insert_finding(self, row):
+        try:
+            res = self.c.table("findings").insert(row).execute()
+        except Exception as exc:
+            if getattr(exc, "code", None) == "23505" or "23505" in str(exc):
+                raise DuplicateFinding(row.get("fingerprint")) from exc
+            raise
+        return res.data[0]
+
+    def update_finding(self, finding_id, fields):
+        res = self.c.table("findings").update(fields).eq("id", finding_id).execute()
+        return bool(res.data)

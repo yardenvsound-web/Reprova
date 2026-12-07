@@ -92,3 +92,17 @@ def test_stopped_environment_is_blocked(tmp_path):
     selected = {k: v for k, v in states.items() if k != "API-06"}
     assert set(selected.values()) == {"blocked"}
     assert row["status"] == "done"
+
+
+def test_api_failure_links_to_one_finding_across_two_runs(api_server, tmp_path):
+    """Milestone 4 DoD: the same failure in a second run is an occurrence, not a new finding,
+    and the flaky case never becomes a finding."""
+    _, _, db = run_plan("api", api_server, tmp_path / "1")
+    db.rows["run2"] = {"id": "run2", "kind": "test_run", "status": "queued", "project_id": "p",
+                       "plan_version": 1, "created_at": "2"}
+    q = Queue(db, "r")
+    handle(q.claim_next(), q, str(tmp_path / "2"), secret_lookup=lambda pid, r: SECRETS.get(r))
+    rows = list(db.findings.values())
+    assert [f["test_case_id"] for f in rows] == ["API-02"]
+    assert rows[0]["occurrences"] == ["run", "run2"]
+    assert rows[0]["repro"]["attempts"] == 3 and rows[0]["repro"]["failures"] == 3

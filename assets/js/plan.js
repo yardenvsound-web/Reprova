@@ -224,7 +224,9 @@ function renderProgress() {
     line(r.created_at, t('ev.queued', { v: r.plan_version ?? '–' }), 'dim');
     if (r.claimed_at) line(r.claimed_at, t('ev.claimed', { runner: r.claimed_by }));
     for (const x of results) {
-      const tries = x.attempts?.length > 1 ? ` · ${x.attempts.filter((a) => a.state === 'failed').length}/${x.attempts.length} failed` : '';
+      // F25: re-runs only (attempt n=1 is the original run), e.g. "re-run 3/3 failed"
+      const reruns = (x.attempts || []).filter((a) => a.n > 1);
+      const tries = reruns.length ? ` · ${t('ev.repro', { failed: reruns.filter((a) => a.state === 'failed').length, total: reruns.length })}` : '';
       line(x.finished_at, `${x.test_case_id} ${t(`state.${x.state}`)}${tries}`, x.state === 'failed' ? 'bad' : x.state === 'flaky' ? 'flaky' : '');
     }
     if (r.finished_at) line(r.finished_at, t('ev.finished', { status: t(`state.${r.status}`) }), 'dim');

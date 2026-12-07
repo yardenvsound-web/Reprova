@@ -25,6 +25,29 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   run from the UI (10 passed, 3 failed, 1 error, 1 skipped, as planned). Steps and the DoD are in `README.md`.
 - n8n moved to the instance `mimog.app.n8n.cloud` on 01.12.2026 (the operator's choice); the triage workflow
   was recreated there from `n8n/triage.json`. Milestone 4 builds on it.
+- Milestone 4 (finding verification): **in progress** on branch `milestone-4`. Plan: `../Reprova/MILESTONE-4-PLAN.md`.
+  Stage 1 (data) done: `supabase/m4.sql` (index + demo findings in every status and verdict, ids `*-9x`,
+  fingerprints `demo-fp-*`, so real runs never link to them). Runner RLS + column guard already existed since M1.
+  Shape detail: a finding keeps its evidence list in `repro.evidence` (`[{id, kind, path}]`), and
+  `ai_verdict.evidence_refs` point at those ids. Verify needs at least one item there.
+  Stage 2 (F25) done: the executor runs the plan once, then a repro phase re-runs every failed case
+  (`repro.py`). Re-run error -> `error`, re-run blocked -> `blocked`, any pass -> `flaky`, all failed -> `failed`
+  with `<case>.repro.py` uploaded as evidence. `repro_summary()` gives `{attempts: planned, ran, failures}`:
+  a run cut short by cancel or budget keeps `failures < attempts`, so it can never be confirmed.
+  Stage 3 (F48) done: `fingerprint.py` (sha256 of case | target | expected | normalized error, 16 hex; every
+  number is normalized, so "got 500" and "got 502" on one case are one finding) and `findings.py`: after the repro
+  phase, `failed` -> finding `pending`, `error` -> finding with a code verdict `execution_error`; flaky, blocked,
+  skipped -> none. A known fingerprint only appends the run to `occurrences`. Counts go to `runs.output.findings`.
+  A database problem there never fails the run; it is noted in `runs.error`.
+  Stage 4 (F26) code done: `triage_client.py` (payload, n8n call, `jsonschema` check against `triage_schema.json`,
+  `enforce()` rules, cost vs `budget.max_ai_usd`). Triage runs BEFORE a new finding is inserted (the runner may not
+  change triage_status later); any AI problem -> `needs_manual_triage`, run still `done`. Prompt:
+  `n8n/prompts/triage_v1.md`; `python n8n/build_triage.py` regenerates `n8n/triage.json` from prompt + schema.
+  `python -m reprova_runner ai-eval` scores `ai-tests/cases.json` and writes `ai-tests.md`.
+  The n8n workflow runs `triage_v1` live since 02.12.2026 (Gemini credential attached, model id `gemini-3.8-flash` verified, ping ok). Billing is on for the AI Studio project. ai-eval on 07.12.2026: 12/12 (100%), AI cost $0.043 (see ai-tests.md). Stage 4 done.
+- Milestone 4 stage 5 (F09) done 07.12.2026: `findings.html`, `assets/js/findings.js`, rules in `assets/js/findings-logic.js` (tested in `tests/web/findings.test.js`). Filter `?status=awaiting` = pending + needs_manual_triage (for the Dashboard card). Decisions save with `.eq('updated_at', …)`, so a change made meanwhile is never overwritten. `m4.sql` ran in Supabase (column order and the API demo run ids were fixed first).
+- Milestone 4 stage 6 done 07.12.2026: Dashboard card "Findings awaiting verification" (count, confirmed / suspected split, opens `findings.html?status=awaiting`) and the hero line "N findings are waiting for verification". The Flaky column in Recent runs already came from `runs.summary`. The Reports card waits for Milestone 5.
+- Milestone 4 stage 7 done 07.12.2026: every DoD item checked live (README, "Milestone 4 Definition of Done"). Milestone 4 waits for the operator's approval.
 - Decisions taken with the operator for Milestone 2 (not spelled out in the spec):
   1. The runner reports which client `secret_refs` exist in the Keychain (names only) on its
      heartbeat row, in `runs.output`; Readiness reads it. Runner offline means "not checked".

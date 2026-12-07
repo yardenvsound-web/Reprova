@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reprova/triage_schema.json",
+  "title": "AI triage verdict (triage_v1)",
+  "description": "What the model must return for one failure. The runner adds model and prompt_version, then applies the rules in triage_client.enforce(). The same object, without $schema/$id, is sent to Gemini as responseJsonSchema by the n8n workflow.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "confidence", "reasoning", "root_cause", "fix_options", "fix_prompt", "evidence_refs"],
+  "properties": {
+    "verdict": {"type": "string", "enum": ["confirmed", "suspected", "false_positive", "execution_error"]},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "reasoning": {"type": "string", "minLength": 1, "maxLength": 2000},
+    "root_cause": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "is_hypothesis"],
+      "properties": {
+        "text": {"type": "string", "maxLength": 1500},
+        "is_hypothesis": {"type": "boolean"}
+      }
+    },
+    "fix_options": {"type": "array", "maxItems": 5, "items": {"type": "string", "maxLength": 500}},
+    "fix_prompt": {"type": "string", "maxLength": 3000},
+    "evidence_refs": {"type": "array", "maxItems": 10, "items": {"type": "string", "pattern": "^ev[0-9]+$"}}
+  }
+}

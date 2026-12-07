@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reprova · Findings &amp; Triage</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="logo" data-i18n="app.name">Reprova</div>
+    <nav class="nav" aria-label="Main">
+      <a href="index.html" data-i18n="nav.dashboard">Dashboard</a>
+      <a href="project.html" data-i18n="nav.projects">Projects</a>
+      <a href="findings.html" aria-current="page" data-i18n="nav.findings">Findings</a>
+      <a aria-disabled="true" data-i18n="nav.reports">Reports</a>
+    </nav>
+    <div class="spacer"></div>
+    <span id="runner-status" class="pill idle" aria-live="polite"><span class="dot"></span><span data-i18n="runner.unknown">Runner not set up</span></span>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang-option="en" data-i18n="lang.en">EN</button>
+      <button type="button" data-lang-option="he" data-i18n="lang.he">עב</button>
+    </div>
+    <button class="btn btn-ghost" id="signout" type="button" data-i18n="nav.signout">Sign out</button>
+  </header>
+
+  <main>
+    <div class="page-head">
+      <h1 data-i18n="fd.title">Findings &amp; Triage</h1>
+      <span class="tag" id="fd-count"></span>
+    </div>
+    <p class="form-error" id="page-error" role="alert"></p>
+
+    <form class="filters" id="filters" role="search" aria-label="Filter findings">
+      <div class="field"><label for="f-q" data-i18n="fd.search">Search</label>
+        <input id="f-q" type="search" data-i18n-placeholder="fd.searchPh" placeholder="ID, title or fingerprint"></div>
+      <div class="field"><label for="f-project" data-i18n="fd.project">Project</label><select id="f-project"></select></div>
+      <div class="field"><label for="f-verdict" data-i18n="fd.verdict">Verdict</label><select id="f-verdict"></select></div>
+      <div class="field"><label for="f-status" data-i18n="fd.status">Status</label><select id="f-status"></select></div>
+      <div class="field"><label for="f-severity" data-i18n="fd.severity">Severity</label><select id="f-severity"></select></div>
+      <button class="btn btn-ghost btn-sm" type="button" id="f-clear" data-i18n="fd.clear">Clear filters</button>
+    </form>
+
+    <div class="fsplit">
+      <section class="box flist" aria-labelledby="list-h">
+        <h2 id="list-h" data-i18n="fd.list">Findings</h2>
+        <ul class="frows" id="rows" role="listbox" aria-labelledby="list-h"></ul>
+        <p class="muted" id="rows-empty" hidden data-i18n="fd.empty">No findings match these filters.</p>
+      </section>
+
+      <section class="box fdetail" id="detail" aria-live="polite">
+        <p class="muted" id="detail-empty" data-i18n="fd.pick">Pick a finding from the list.</p>
+        <div id="detail-body" hidden></div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="act-dialog" aria-labelledby="act-h">
+    <form id="act-form" novalidate>
+      <h2 id="act-h"></h2>
+      <p class="muted" id="act-help" style="margin:0"></p>
+      <div class="field" id="act-dup-field" hidden><label for="act-dup" data-i18n="fd.dupOf">Duplicate of</label><select id="act-dup"></select></div>
+      <div class="field"><label for="act-note" id="act-note-label" data-i18n="fd.note">Note</label>
+        <textarea id="act-note" class="note" rows="3"></textarea></div>
+      <p class="form-error" id="act-error" role="alert"></p>
+      <div class="foot">
+        <button class="btn btn-ghost btn-sm" type="button" id="act-cancel" data-i18n="common.cancel">Cancel</button>
+        <button class="btn btn-primary btn-sm" type="submit" id="act-ok" data-i18n="common.save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="assets/js/findings.js"></script>
+</body>
+</html>

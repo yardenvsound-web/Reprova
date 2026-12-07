@@ -1,4 +1,4 @@
--- Reprova schema (Milestones 1 and 2)
+-- Reprova schema (Milestones 1 to 4)
 -- Run in the Supabase SQL editor, in this order: schema.sql, policies.sql, seed.sql
 -- Three tables only (course-stack rule). Lists that belong to a row live in jsonb columns.
 
@@ -109,6 +109,7 @@ create index if not exists projects_owner_idx on public.projects (owner_id);
 create index if not exists findings_owner_idx on public.findings (owner_id);
 create index if not exists findings_run_idx on public.findings (run_id);
 create index if not exists findings_dup_idx on public.findings (duplicate_of);
+create index if not exists findings_project_status_idx on public.findings (project_id, triage_status);
 
 -- ---------------------------------------------------------------- updated_at triggers
 drop trigger if exists projects_updated_at on public.projects;

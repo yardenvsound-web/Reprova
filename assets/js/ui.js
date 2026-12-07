@@ -17,6 +17,8 @@ const ICON = {
   x: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM15 9l-6 6M9 9l6 6',
   dot: 'M12 12h.01',
   help: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01',
+  spark: 'M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
 };
 
 // state -> [css class, icon]; the word always comes from i18n
