@@ -26,6 +26,9 @@ class FakeDB:
             r = self.rows.get(run_id)
             if not r or r["status"] not in expected:
                 return False
+            # runs_runner_update: the runner may only change a run that is still open
+            if r["kind"] != "runner_heartbeat" and r["status"] not in ("queued", "running", "cancel_requested"):
+                return False
             r.update(fields)
             return True
 
@@ -84,6 +87,44 @@ class FakeDB:
             fid = f"f{len(self.findings) + 1}"
             self.findings[fid] = {"id": fid, **copy.deepcopy(row)}
             return copy.deepcopy(self.findings[fid])
+
+    def get_findings(self, project_id, ids):
+        with self.lock:
+            return [copy.deepcopy(f) for fid, f in self.findings.items()
+                    if fid in ids and f["project_id"] == project_id]
+
+    def get_run(self, run_id):
+        return copy.deepcopy(self.rows.get(run_id))
+
+    def record_retest(self, run_id):
+        """The same rules as the SQL function in supabase/m6.sql."""
+        with self.lock:
+            r = self.rows[run_id]
+            if r["kind"] != "retest" or r["status"] != "done":
+                raise PermissionError("record_retest: not a done retest")
+            ids = set((r.get("payload") or {}).get("finding_ids") or [])
+            counts = {"fixed": 0, "still_failing": 0, "inconclusive": 0, "skipped": 0}
+            for item in ((r.get("output") or {}).get("retest") or {}).get("results") or []:
+                f = self.findings.get(item["finding_id"])
+                if item["finding_id"] not in ids or not f or f["project_id"] != r["project_id"] \
+                        or any(l["run_id"] == run_id for l in f.get("retest_links", [])):
+                    counts["skipped"] += 1
+                    continue
+                f.setdefault("retest_links", []).append({"run_id": run_id, "result": item["result"],
+                                                        "build": (r.get("build") or {}).get("version", "")})
+                if item["result"] == "passed" and f["triage_status"] == "verified":
+                    f["triage_status"] = "fixed"
+                    counts["fixed"] += 1
+                elif item["result"] == "still_failing":
+                    if run_id not in f["occurrences"]:
+                        f["occurrences"].append(run_id)
+                    counts["still_failing"] += 1
+                else:
+                    counts["inconclusive"] += 1
+            rt = (r.get("output") or {}).get("retest")
+            if rt is not None and "applied" not in rt:
+                rt["applied"] = {**counts, "at": "now"}
+            return counts
 
     def update_finding(self, finding_id, fields):
         bad = set(fields) - self.RUNNER_COLUMNS      # the column guard trigger in policies.sql

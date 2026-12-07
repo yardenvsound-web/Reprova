@@ -80,7 +80,7 @@ def repro_file_name(case_id: str) -> str:
 
 def repro_file_text(case: dict[str, Any], project_id: str, summary: dict[str, int]) -> str:
     """A repro file derived from the Test Case (steps_origin = derived). It holds the case
-    exactly as it ran, so Retest (F31, Milestone 6) can run it again: it fails while the bug
+    exactly as it ran, so Retest (F31, retest.py) can run it again: it fails while the bug
     exists and passes after the fix. Secret values are never in a case, only ref names."""
     keep = ("id", "target_id", "adapter", "title", "requirement", "preconditions", "expected", "steps")
     body = pprint.pformat({k: case[k] for k in keep if k in case}, sort_dicts=False, width=100)
@@ -88,7 +88,7 @@ def repro_file_text(case: dict[str, Any], project_id: str, summary: dict[str, in
         f'"""Reprova repro for {case.get("id", "?")}: {case.get("title", "")}\n\n'
         f"Derived from the Test Case (not walked by hand). On the original run it failed\n"
         f"{summary['failures']} of {summary['attempts']} re-runs.\n"
-        f"Run it with the Reprova runner: python -m reprova_runner retest (Milestone 6).\n"
+        f"Retest it from the Findings screen; the runner reads CASE as data and never runs this file.\n"
         f'"""\n'
         f"PROJECT_ID = {json.dumps(project_id)}\n"
         f"CASE = {body}\n"

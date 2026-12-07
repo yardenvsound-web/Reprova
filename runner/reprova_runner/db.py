@@ -23,6 +23,9 @@ class Database(Protocol):
     def find_finding(self, project_id: str, fingerprint: str) -> dict[str, Any] | None: ...
     def insert_finding(self, row: dict[str, Any]) -> dict[str, Any]: ...
     def update_finding(self, finding_id: str, fields: dict[str, Any]) -> bool: ...
+    def get_findings(self, project_id: str, ids: list[str]) -> list[dict[str, Any]]: ...
+    def record_retest(self, run_id: str) -> dict[str, Any]: ...
+    def get_run(self, run_id: str) -> dict[str, Any] | None: ...
 
 
 class SupabaseDatabase:
@@ -100,3 +103,17 @@ class SupabaseDatabase:
     def update_finding(self, finding_id, fields):
         res = self.c.table("findings").update(fields).eq("id", finding_id).execute()
         return bool(res.data)
+
+    # Milestone 6: Retest. Only record_retest (security definer, supabase/m6.sql) may mark a finding fixed.
+    def get_findings(self, project_id, ids):
+        if not ids:
+            return []
+        res = self.c.table("findings").select("*").eq("project_id", project_id).in_("id", list(ids)).execute()
+        return res.data or []
+
+    def record_retest(self, run_id):
+        return self.c.rpc("record_retest", {"p_run_id": run_id}).execute().data
+
+    def get_run(self, run_id):
+        res = self.c.table("runs").select("*").eq("id", run_id).limit(1).execute()
+        return res.data[0] if res.data else None

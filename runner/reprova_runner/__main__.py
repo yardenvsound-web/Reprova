@@ -6,6 +6,7 @@
   python -m reprova_runner check              sign in, write one heartbeat, ping n8n
   python -m reprova_runner once               process at most one queued job
   python -m reprova_runner run                poll the queue until Ctrl+C
+  python -m reprova_runner retest RUN_ID      process one queued retest now (F31)
   python -m reprova_runner ai-eval            score ai-tests/cases.json against n8n (writes ai-tests.md)
 """
 from __future__ import annotations
@@ -101,6 +102,19 @@ def loop(cfg: cfgmod.Config, once: bool) -> int:
         time.sleep(cfg.poll_seconds)
 
 
+def cmd_retest(cfg: cfgmod.Config, run_id: str) -> int:
+    db = SupabaseDatabase(connect(cfg))
+    q = Queue(db, cfg.runner_id)
+    job = q.claim(run_id)
+    if not job or job.get("kind") != "retest":
+        print(f"Run {run_id} is not a queued retest (or another runner took it).")
+        return 1
+    status = handle(job, q, cfg.work_dir)
+    run = db.get_run(run_id) or {}
+    print(f"Retest {run_id}: {status}", (run.get("output") or {}).get("retest", {}).get("applied", ""))
+    return 0 if status == "done" else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     p = argparse.ArgumentParser(prog="python -m reprova_runner")
@@ -111,6 +125,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check")
     sub.add_parser("once")
     sub.add_parser("run")
+    r = sub.add_parser("retest", help="process one queued retest run now")
+    r.add_argument("run_id")
     sub.add_parser("ai-eval", help="run ai-tests/cases.json against the n8n triage webhook")
     args = p.parse_args(argv)
 
@@ -127,6 +143,8 @@ def main(argv: list[str] | None = None) -> int:
         from . import ai_eval
         client = TriageClient(cfg.n8n_triage_url, secrets.get(secrets.WEBHOOK_SECRET), timeout=cfg.triage_timeout_seconds)
         return ai_eval.main(client, Prices(cfg.ai_input_usd_per_m, cfg.ai_output_usd_per_m))
+    if args.cmd == "retest":
+        return cmd_retest(cfg, args.run_id)
     try:
         return loop(cfg, once=args.cmd == "once")
     except KeyboardInterrupt:

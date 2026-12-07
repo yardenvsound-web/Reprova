@@ -40,7 +40,8 @@ $$;
 --   every result        -> one retest_links entry {run_id, result, build, attempts, failures, at}
 -- Only findings listed in payload.finding_ids of the same project are touched. Calling it twice for
 -- one run changes nothing the second time (a finding that already links the run is skipped).
--- Returns {fixed, still_failing, inconclusive, skipped}.
+-- Returns {fixed, still_failing, inconclusive, skipped}; the first call also stores them in
+-- runs.output.retest.applied (with "at").
 create or replace function public.record_retest(p_run_id uuid)
 returns jsonb
 language plpgsql
@@ -133,6 +134,12 @@ begin
       counts := jsonb_set(counts, '{inconclusive}', to_jsonb((counts ->> 'inconclusive')::int + 1));
     end if;
   end loop;
+
+  -- The runner may not update a run once it is done (runs_runner_update), so the summary is
+  -- written here. Only the first call writes it; a repeat call would count everything as skipped.
+  update public.runs
+     set output = jsonb_set(output, '{retest,applied}', counts || jsonb_build_object('at', now_ts))
+   where id = r.id and output -> 'retest' is not null and output #> '{retest,applied}' is null;
 
   return counts;
 end;

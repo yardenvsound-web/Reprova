@@ -16,7 +16,11 @@ def handle(job: dict[str, Any], queue: Queue, work_dir: str | None = None, **exe
         if queue.cancel_requested(run_id):
             queue.mark_cancelled(run_id)
             return "cancelled"
-        if job["kind"] in ("test_run", "retest"):
+        if job["kind"] == "retest":
+            queue.beat(run_id)
+            from .retest import Retest
+            return Retest(job, queue, work_dir or ".", **executor_kw).run()
+        if job["kind"] == "test_run":
             queue.beat(run_id)
             if job.get("plan_version") is None:
                 # Walking-skeleton job (no plan attached): nothing to execute.

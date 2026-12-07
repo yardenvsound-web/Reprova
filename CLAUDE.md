@@ -89,6 +89,13 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   `retest` run that is `done`, touches only `payload.finding_ids` of that project, is idempotent per run, and is the only
   way a finding becomes `fixed`. Fixture: `python fixtures/demo_targets.py --build 1.4.1-fix` fixes the zero-nights booking
   bug only. The 40-day-old demo run for retention moved to stage 6.
+  Stage 2 code done 07.12.2026: `retest.py` (class Retest(Executor); repro file read with ast.literal_eval, never run;
+  attempts stop at the first non-pass; output.retest saved on close via Executor._output(), then db.record_retest();
+  the RPC itself writes output.retest.applied on its first call, because runs_runner_update forbids the runner to update a
+  done run; an RPC failure leaves applied empty and the run done). Worker routes retest before the plan check. CLI
+  `python -m reprova_runner retest <run_id>` (queue.claim). Tests: tests/test_retest.py (16); runner 121 passed, 1 skipped.
+  FakeDB.update_if_status mirrors runs_runner_update. Stage 2 done 07.12.2026, live: WEB-02 and API-02 verified High;
+  against build 1.4.1-fix WEB-02 became fixed, API-02 stayed verified with an occurrence.
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
   Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error
   findings only, each with evidence and the latest Verify from audit_trail; coverage per methodology; untested cases and
