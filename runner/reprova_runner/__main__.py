@@ -6,6 +6,7 @@
   python -m reprova_runner check              sign in, write one heartbeat, ping n8n
   python -m reprova_runner once               process at most one queued job
   python -m reprova_runner run                poll the queue until Ctrl+C
+  python -m reprova_runner ai-eval            score ai-tests/cases.json against n8n (writes ai-tests.md)
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from . import secrets
 from .db import Database
 from .db import SupabaseDatabase
 from .queue import Queue
-from .triage_client import TriageClient
+from .triage_client import Prices, TriageClient
 from .worker import handle
 
 log = logging.getLogger("reprova_runner")
@@ -70,11 +71,15 @@ def loop(cfg: cfgmod.Config, once: bool) -> int:
     db = SupabaseDatabase(client)
     q = Queue(db, cfg.runner_id)
     q.recover_stale(cfg.stale_seconds)
+    triage = None
     try:
-        TriageClient(cfg.n8n_triage_url, secrets.get(secrets.WEBHOOK_SECRET), timeout=10).ping()
+        triage = TriageClient(cfg.n8n_triage_url, secrets.get(secrets.WEBHOOK_SECRET),
+                              timeout=cfg.triage_timeout_seconds)
+        triage.ping()
         log.info("n8n triage webhook reachable")
-    except Exception as exc:
+    except Exception as exc:   # findings still get saved, as needs_manual_triage
         log.warning("n8n triage webhook not reachable: %s", exc)
+    prices = Prices(cfg.ai_input_usd_per_m, cfg.ai_output_usd_per_m)
 
     last_beat = 0.0
     log.info("runner %s started (poll %ss, heartbeat %ss)", cfg.runner_id, cfg.poll_seconds, cfg.heartbeat_seconds)
@@ -85,7 +90,7 @@ def loop(cfg: cfgmod.Config, once: bool) -> int:
             last_beat = now
         job = q.claim_next()
         if job:
-            handle(job, q, cfg.work_dir)
+            handle(job, q, cfg.work_dir, triage_client=triage, prices=prices)
             q.beat(output=secret_report(db))
             last_beat = time.monotonic()
             if once:
@@ -106,6 +111,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check")
     sub.add_parser("once")
     sub.add_parser("run")
+    sub.add_parser("ai-eval", help="run ai-tests/cases.json against the n8n triage webhook")
     args = p.parse_args(argv)
 
     if args.cmd == "init-config":
@@ -117,6 +123,10 @@ def main(argv: list[str] | None = None) -> int:
     cfg = cfgmod.load()
     if args.cmd == "check":
         return cmd_check(cfg)
+    if args.cmd == "ai-eval":
+        from . import ai_eval
+        client = TriageClient(cfg.n8n_triage_url, secrets.get(secrets.WEBHOOK_SECRET), timeout=cfg.triage_timeout_seconds)
+        return ai_eval.main(client, Prices(cfg.ai_input_usd_per_m, cfg.ai_output_usd_per_m))
     try:
         return loop(cfg, once=args.cmd == "once")
     except KeyboardInterrupt:

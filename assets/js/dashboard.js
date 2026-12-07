@@ -1,12 +1,14 @@
 // F06 Dashboard, first version: Clients, Active projects and Runs cards, Recent runs, runner status.
 import { supabase, boot, loadRunner, pill, el, fmtTime, t } from './ui.js';
 import { REFRESH_SECONDS } from './config.js';
+import { awaitingSummary, AWAITING } from './findings-logic.js';
 
 async function loadCards() {
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
-  const [projects, runs] = await Promise.all([
+  const [projects, runs, findings] = await Promise.all([
     supabase.from('projects').select('id, status, client'),
     supabase.from('runs').select('id, status').neq('kind', 'runner_heartbeat').gte('created_at', since),
+    supabase.from('findings').select('triage_status, ai_verdict').in('triage_status', AWAITING),
   ]);
   const ps = projects.data || [];
   const rs = runs.data || [];
@@ -20,7 +22,14 @@ async function loadCards() {
   document.getElementById('kpi-active-sub').textContent = t('kpi.activeSub', { n: setup });
   document.getElementById('kpi-runs').textContent = rs.length;
   document.getElementById('kpi-runs-sub').textContent = t('kpi.runsSub', { running, queued });
-  document.getElementById('dash-summary').textContent = t('dash.summary', { active, queue: running + queued, setup });
+  // F09 card: undecided findings, split by verdict; a click opens the same filter on the Findings screen
+  const waiting = findings.error ? null : awaitingSummary(findings.data);
+  document.getElementById('kpi-findings').textContent = waiting ? waiting.total : '–';
+  document.getElementById('kpi-findings-sub').textContent = waiting
+    ? t('kpi.findingsSub', { confirmed: waiting.confirmed, suspected: waiting.suspected }) : '';
+  const line = t('dash.summary', { active, queue: running + queued, setup });
+  document.getElementById('dash-summary').textContent = waiting && waiting.total
+    ? `${t(waiting.total === 1 ? 'dash.findingsOne' : 'dash.findings', { n: waiting.total })} · ${line}` : line;
 }
 
 async function loadRuns() {

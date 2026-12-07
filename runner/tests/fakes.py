@@ -13,6 +13,7 @@ class FakeDB:
         self.lock = threading.Lock()
         self.projects: dict = {}
         self.uploads: dict = {}
+        self.findings: dict = {}
 
     def next_queued(self):
         with self.lock:
@@ -57,3 +58,34 @@ class FakeDB:
 
     def upload(self, bucket, path, data, content_type):
         self.uploads[(bucket, path)] = data
+
+    # Milestone 4 ---------------------------------------------------------------
+
+    RUNNER_COLUMNS = {"ai_verdict", "repro", "occurrences"}
+
+    def find_finding(self, project_id, fingerprint):
+        with self.lock:
+            for f in self.findings.values():
+                if f["project_id"] == project_id and f["fingerprint"] == fingerprint:
+                    return copy.deepcopy(f)
+            return None
+
+    def insert_finding(self, row):
+        from reprova_runner.db import DuplicateFinding
+        with self.lock:
+            if any(f["project_id"] == row["project_id"] and f["fingerprint"] == row["fingerprint"]
+                   for f in self.findings.values()):
+                raise DuplicateFinding(row["fingerprint"])
+            fid = f"f{len(self.findings) + 1}"
+            self.findings[fid] = {"id": fid, **copy.deepcopy(row)}
+            return copy.deepcopy(self.findings[fid])
+
+    def update_finding(self, finding_id, fields):
+        bad = set(fields) - self.RUNNER_COLUMNS      # the column guard trigger in policies.sql
+        if bad:
+            raise PermissionError(f"runner may only update ai_verdict, repro and occurrences, not {bad}")
+        with self.lock:
+            if finding_id not in self.findings:
+                return False
+            self.findings[finding_id].update(copy.deepcopy(fields))
+            return True

@@ -6,7 +6,10 @@ Order of checks for every case:
   time budget exceeded     -> skipped (the run stops; partial results are kept)
   missing credential ref   -> blocked
   environment unreachable  -> blocked (never failed)
-  otherwise the adapter runs it; a failed case is re-run (repro.py) and may become flaky.
+  otherwise the adapter runs it once.
+After the plan, the repro phase (F25, repro.py) re-runs every failed case and decides whether it is
+a consistent failure, flaky, blocked or an execution error. Cancel and the time budget are checked
+before every re-run; a case cut short stays failed with fewer re-runs.
 Everything that leaves the Mac goes through the Redactor first (F05), and every result is checked
 against the NormalizedTestResult schema: one that does not match is stored as an execution error.
 """
@@ -23,7 +26,9 @@ from .adapters import ADAPTERS, RunContext, TestAdapter
 from .budget import Budget
 from .queue import Queue
 from .redact import Redactor
-from .repro import run_with_repro
+from . import findings as findingsmod
+from . import repro
+from .triage_client import Prices, TriageClient, Triager
 from .results import NormalizedTestResult, now_iso, summarize, validate_result
 
 log = logging.getLogger("reprova_runner.executor")
@@ -59,7 +64,8 @@ class Executor:
     def __init__(self, job: dict[str, Any], queue: Queue, work_dir: str | Path,
                  secret_lookup: Callable[[str, str], str | None] = secretsmod.get_client,
                  adapters: dict[str, type[TestAdapter]] | None = None,
-                 budget_clock: Callable[[], float] | None = None):
+                 budget_clock: Callable[[], float] | None = None,
+                 triage_client: TriageClient | None = None, prices: Prices | None = None):
         self.job = job
         self.q = queue
         self.db = queue.db
@@ -71,6 +77,12 @@ class Executor:
         self.results: list[dict] = []
         self.evidence_paths: list[str] = []
         self.upload_failed = False
+        self.triage_client = triage_client
+        self.prices = prices
+        self.triager: Triager | None = None
+        self.redactor: Redactor | None = None
+        self.findings: findingsmod.Outcome | None = None
+        self.findings_error = ""
 
     # ---------------------------------------------------------------- setup
     def load_plan(self) -> tuple[dict, list[dict], dict[str, dict]]:
@@ -111,6 +123,7 @@ class Executor:
                 else:
                     missing.setdefault(tid, []).append(ref)
         redactor = Redactor(found)
+        self.redactor = redactor
 
         work = self.root / pid / self.run_id
         work.mkdir(parents=True, exist_ok=True)
@@ -118,6 +131,7 @@ class Executor:
         live: dict[str, TestAdapter] = {}
         blocked_reason: dict[str, str | None] = {}
         stop: str | None = None
+        failed: list[tuple[int, dict, dict]] = []   # (index in self.results, case, target)
         log.info("run %s: %d case(s), budget %s min, %d repro attempt(s)",
                  self.run_id, len(cases), budget_cfg.get("max_minutes", 60), attempts)
         try:
@@ -147,29 +161,54 @@ class Executor:
                         if blocked_reason[target["id"]]:
                             r = _blocked(case, target, blocked_reason[target["id"]])
                         else:
-                            ctx.case_timeout_s = min(60.0, max(5.0, budget.remaining_seconds()))
-                            adapter = live[target["id"]]
-                            try:
-                                r = run_with_repro(lambda n: adapter.execute(case, n), attempts,
-                                                   should_stop=budget.exceeded)
-                            except Exception as exc:  # an adapter crash is our problem, not the product's
-                                log.exception("adapter crashed on %s", case.get("id"))
-                                r = _error(case, target, f"{type(exc).__name__}: {exc}")
+                            r = self._execute(live[target["id"]], case, target, 1, ctx, budget)
+                r.attempts = [repro.attempt_record(1, r)] if r.state not in ("skipped", "blocked") else []
                 self._record(r, redactor, work, pid)
+                if r.state == "failed":
+                    failed.append((len(self.results) - 1, case, target))
+            if stop is None and attempts > 0 and failed:
+                stop = self._repro_phase(failed, attempts, live, ctx, budget, redactor, work, pid)
         finally:
             for a in live.values():
                 a.cleanup()
 
+        self._save_findings(project, cases, attempts, targets, work)
         return self._close(stop, budget, work)
 
+    # ---------------------------------------------------------------- F48 findings
+    def _save_findings(self, project: dict, cases: list[dict], attempts: int,
+                       targets: dict[str, dict], work: Path) -> None:
+        """Failures become findings (or new occurrences of one). A database problem here never
+        fails the run: the results are already saved, and the note goes into runs.error."""
+        client = project.get("client") or {}
+        self.triager = Triager(
+            self.triage_client, enabled=client.get("ai_enabled", True) is not False,
+            max_usd=(project.get("budget") or {}).get("max_ai_usd", 1), prices=self.prices,
+            language=project.get("report_language") or "en", redactor=self.redactor, local_dir=work,
+            environment={"build": self.job.get("build") or {},
+                         "targets": {tid: {"target_kind": t.get("kind", ""), "environment": t.get("environment", ""),
+                                           "access_mode": t.get("access_mode", "black_box")}
+                                     for tid, t in targets.items()}})
+        try:
+            self.findings = findingsmod.record(self.db, project, self.run_id, self.results, cases, attempts,
+                                               triage=self.triager)
+        except Exception as exc:
+            log.exception("could not save findings for run %s", self.run_id)
+            self.findings_error = f"Findings could not be saved: {type(exc).__name__}: {exc}"[:400]
+
     # ---------------------------------------------------------------- per case
-    def _record(self, r: NormalizedTestResult, redactor: Redactor, work: Path, pid: str) -> None:
-        r.actual = redactor.text(r.actual)
-        r.expected = redactor.text(r.expected)
-        r.execution_error = redactor.text(r.execution_error)
-        r.attempts = redactor.obj(r.attempts)
+    def _execute(self, adapter: TestAdapter, case: dict, target: dict, attempt: int,
+                 ctx: RunContext, budget: Budget) -> NormalizedTestResult:
+        ctx.case_timeout_s = min(60.0, max(5.0, budget.remaining_seconds()))
+        try:
+            return adapter.execute(case, attempt)
+        except Exception as exc:  # an adapter crash is our problem, not the product's
+            log.exception("adapter crashed on %s (attempt %d)", case.get("id"), attempt)
+            return _error(case, target, f"{type(exc).__name__}: {exc}")
+
+    def _upload(self, names: list[str], redactor: Redactor, work: Path, pid: str) -> list[str]:
         uploaded = []
-        for name in r.evidence:
+        for name in names:
             local = work / name
             if not local.exists():
                 continue
@@ -177,11 +216,65 @@ class Executor:
             path = f"{pid}/{self.run_id}/{name}"
             try:
                 ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+                if name.endswith(".py"):
+                    ctype = "text/x-python"
                 self.db.upload(EVIDENCE_BUCKET, path, local.read_bytes(), ctype)
                 uploaded.append(path)
             except Exception as exc:
                 self.upload_failed = True
                 log.warning("evidence upload failed for %s: %s", name, exc)
+        return uploaded
+
+    # ---------------------------------------------------------------- F25 repro phase
+    def _repro_phase(self, failed: list[tuple[int, dict, dict]], attempts: int, live: dict[str, TestAdapter],
+                     ctx: RunContext, budget: Budget, redactor: Redactor, work: Path, pid: str) -> str | None:
+        log.info("repro phase: %d failed case(s), %d re-run(s) each", len(failed), attempts)
+        stop: str | None = None
+        for idx, case, target in failed:
+            data = self.results[idx]
+            error_detail = ""
+            for n in range(2, attempts + 2):
+                if self.q.cancel_requested(self.run_id):
+                    stop = "cancelled"
+                    break
+                if budget.exceeded():
+                    stop = "budget"
+                    break
+                again = self._execute(live[target["id"]], case, target, n, ctx, budget)
+                again.actual = redactor.text(again.actual)
+                data["attempts"].append(redactor.obj(repro.attempt_record(n, again)))
+                data["evidence"] += [p for p in self._upload(again.evidence, redactor, work, pid)
+                                     if p not in data["evidence"]]
+                if again.state == "error" and not error_detail:
+                    error_detail = redactor.text(again.execution_error)
+                self.q.beat()
+            kind = repro.apply(data, attempts, error_detail)
+            if data["state"] == "failed":   # consistent, or cut short: it becomes a finding
+                name = repro.repro_file_name(case["id"])
+                (work / name).write_text(repro.repro_file_text(case, pid, repro.repro_summary(data, attempts)),
+                                         encoding="utf-8")
+                data["evidence"] += self._upload([name], redactor, work, pid)
+            self.evidence_paths = list(dict.fromkeys(self.evidence_paths + data["evidence"]))
+            problems = validate_result(data)
+            if problems:
+                log.error("re-run result for %s does not match the schema: %s", case.get("id"), problems)
+                evidence, tries = data["evidence"], data["attempts"]
+                data.clear()
+                data.update(_error(case, target, "Result does not match NormalizedTestResult: "
+                                   + "; ".join(problems[:3])).to_dict(), evidence=evidence, attempts=tries)
+            log.info("repro %s: %s (%s)", case.get("id"), kind, repro.repro_summary(data, attempts))
+            self.q.progress(self.run_id, {"results": self.results, "summary": summarize(self.results),
+                                          "evidence_paths": self.evidence_paths})
+            if stop:
+                break
+        return stop
+
+    def _record(self, r: NormalizedTestResult, redactor: Redactor, work: Path, pid: str) -> None:
+        r.actual = redactor.text(r.actual)
+        r.expected = redactor.text(r.expected)
+        r.execution_error = redactor.text(r.execution_error)
+        r.attempts = redactor.obj(r.attempts)
+        uploaded = self._upload(r.evidence, redactor, work, pid)
         r.evidence = uploaded
         self.evidence_paths += uploaded
         data = r.to_dict()
@@ -202,6 +295,10 @@ class Executor:
     def _close(self, stop: str | None, budget: Budget, work: Path) -> str:
         fields = {"results": self.results, "summary": summarize(self.results),
                   "evidence_paths": self.evidence_paths}
+        if self.findings:
+            fields["output"] = {"findings": self.findings.stats()}
+        if self.triager:
+            fields["ai_cost_usd"] = round(self.triager.spent, 4)
         if not self.upload_failed:
             shutil.rmtree(work, ignore_errors=True)   # evidence is in Storage now
         if stop == "cancelled" or self.q.cancel_requested(self.run_id):
@@ -214,6 +311,8 @@ class Executor:
         if self.upload_failed:
             fields["error"] = ((fields.get("error") or "") + " Some evidence could not be uploaded; "
                                "it is kept in the runner's work folder.").strip()
+        if self.findings_error:
+            fields["error"] = ((fields.get("error") or "") + " " + self.findings_error).strip()
         if not self.q.finish(self.run_id, summary=fields.pop("summary"), results=fields.pop("results"),
                              extra=fields):
             if self.q.cancel_requested(self.run_id):

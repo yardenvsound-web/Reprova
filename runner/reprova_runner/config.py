@@ -36,6 +36,9 @@ class Config:
     poll_seconds: int = 5
     heartbeat_seconds: int = 30
     stale_seconds: int = 120
+    triage_timeout_seconds: float = 120   # n8n retries Gemini up to 3 times (see n8n/build_triage.py)
+    ai_input_usd_per_m: float = 0.75      # Gemini 3.7 Flash price until 3.8 is verified
+    ai_output_usd_per_m: float = 3.75
 
 
 def config_path() -> Path:

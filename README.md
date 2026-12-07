@@ -70,6 +70,40 @@ python -m reprova_runner check                # sign in, heartbeat, ping n8n
 python -m reprova_runner run                  # keep it running
 ```
 
+## Milestone 4 setup (once)
+1. **Supabase:** run `supabase/m4.sql` in the SQL editor. It adds the findings index and 11 demo findings,
+   one in every triage status and verdict (fingerprints `demo-fp-*`; running it again resets only those).
+2. **n8n:** import `n8n/triage.json` (or update the existing *Reprova · triage* workflow from it). On the
+   webhook pick the *Reprova webhook secret* credential; on the *Gemini* node pick a Google Gemini (PaLM)
+   API credential. The key's Google AI Studio project needs billing: the Free tier allows 20 requests a
+   day and its requests are often refused at busy times. Publish the workflow.
+   `n8n/triage.json` is generated: after changing `n8n/prompts/triage_v1.md` or
+   `runner/reprova_runner/triage_schema.json`, run `python n8n/build_triage.py` and update n8n again.
+3. **Check it:** `python -m reprova_runner check` shows `stage: triage_v1`, and
+   `python -m reprova_runner ai-eval` runs the 12 cases of `ai-tests.md` against the live model.
+
+## Milestone 4 walkthrough
+1. Run *Demo Booking Web*, *Demo Customer API* and *Demo Plugin* from their Test Plan pages.
+   Every failed case runs 3 more times. A case that passes in one of them is Flaky (API-05) and gets
+   no finding. A case that fails all 3 becomes a finding, and n8n / Gemini triages it before it is saved.
+   An execution error (WEB-04, PLG-14) becomes a finding with a code verdict, never sent to the AI.
+2. Dashboard: the *Findings awaiting verification* card counts them; a click opens Findings filtered to
+   them (`findings.html?status=awaiting`).
+3. Findings: pick a finding, read the evidence and the AI opinion (a suggestion only), choose a severity,
+   then Verify, Reject (note required), Investigate, Duplicate or Defer. Each decision adds one audit line.
+4. Run the same project again: the findings are linked (`seen 2 times`), not created again, and the AI
+   is not called.
+
+## Milestone 4 Definition of Done
+Checked on 07.12.2026 (two rounds of the three demo projects, then one with n8n off):
+- [x] A case that always fails gets 3 / 3 (WEB-02, API-02, PLG-03, PLG-06, PLG-08); API-05 is Flaky and is not sent to the AI (5 n8n calls for 5 consistent failures).
+- [x] `confirmed` with a partial repro is saved as `suspected`: `runner/tests/test_triage.py`, and AI-07 in `ai-tests.md`.
+- [x] With the n8n workflow off, the new finding is *Needs manual triage* and the run ends `done`.
+- [x] The second round linked all 7 findings (`occurrences` of 2), created none, and made no n8n call.
+- [x] Verify is blocked without evidence (and without a severity); every decision adds a line to `audit_trail`.
+- [x] `ai-tests.md`: 12 / 12 (100%), $0.043.
+- [x] AI cost of the three demo runs: $0.028 together.
+
 ## Milestone 3 setup (once)
 1. **Supabase:** run `supabase/m3.sql` in the SQL editor. It gives *Demo Plugin* a draft Test Plan
    (15 cases) and adds Regression and Performance to its test set (it resets them if run again).
