@@ -128,3 +128,44 @@ create trigger findings_updated_at before update on public.findings
 insert into storage.buckets (id, name, public)
 values ('evidence', 'evidence', false), ('reports', 'reports', false), ('intake', 'intake', false)
 on conflict (id) do nothing;
+
+-- Milestone 5. app_role() is defined in policies.sql; plpgsql resolves it at run time.
+-- ---------------------------------------------------------------- lock approved versions
+-- An approved version may not be changed or removed. Only html_path, pdf_path and pdf_run_id may be
+-- filled in later (the UI writes them after the runner makes the PDF).
+-- The check runs for the signed-in roles (admin, runner). The SQL editor (no JWT, app_role() = '')
+-- is not checked, so seed and migration files can reset demo data.
+create or replace function public.projects_reports_lock()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  old_v jsonb;
+  new_v jsonb;
+  free  text[] := array['html_path', 'pdf_path', 'pdf_run_id'];
+begin
+  if public.app_role() = '' then
+    return new;
+  end if;
+  for old_v in select value from jsonb_array_elements(coalesce(old.reports, '[]'::jsonb))
+  loop
+    continue when old_v ->> 'status' is distinct from 'approved';
+    select value into new_v
+      from jsonb_array_elements(coalesce(new.reports, '[]'::jsonb))
+     where value -> 'version' = old_v -> 'version'
+     limit 1;
+    if new_v is null then
+      raise exception 'report version % is approved and cannot be removed', old_v ->> 'version';
+    end if;
+    if (new_v - free) is distinct from (old_v - free) then
+      raise exception 'report version % is approved and locked. Edit it to create a new version.', old_v ->> 'version';
+    end if;
+  end loop;
+  return new;
+end;
+$$;
+
+drop trigger if exists projects_reports_locked on public.projects;
+create trigger projects_reports_locked before update of reports on public.projects
+  for each row execute function public.projects_reports_lock();

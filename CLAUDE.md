@@ -25,7 +25,7 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   run from the UI (10 passed, 3 failed, 1 error, 1 skipped, as planned). Steps and the DoD are in `README.md`.
 - n8n moved to the instance `mimog.app.n8n.cloud` on 01.12.2026 (the operator's choice); the triage workflow
   was recreated there from `n8n/triage.json`. Milestone 4 builds on it.
-- Milestone 4 (finding verification): **in progress** on branch `milestone-4`. Plan: `../Reprova/MILESTONE-4-PLAN.md`.
+- Milestone 4 (finding verification): **approved by the operator and merged to `main` (#3) on 07.12.2026.** Plan: `../Reprova/MILESTONE-4-PLAN.md`.
   Stage 1 (data) done: `supabase/m4.sql` (index + demo findings in every status and verdict, ids `*-9x`,
   fingerprints `demo-fp-*`, so real runs never link to them). Runner RLS + column guard already existed since M1.
   Shape detail: a finding keeps its evidence list in `repro.evidence` (`[{id, kind, path}]`), and
@@ -47,7 +47,11 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   The n8n workflow runs `triage_v1` live since 02.12.2026 (Gemini credential attached, model id `gemini-3.8-flash` verified, ping ok). Billing is on for the AI Studio project. ai-eval on 07.12.2026: 12/12 (100%), AI cost $0.043 (see ai-tests.md). Stage 4 done.
 - Milestone 4 stage 5 (F09) done 07.12.2026: `findings.html`, `assets/js/findings.js`, rules in `assets/js/findings-logic.js` (tested in `tests/web/findings.test.js`). Filter `?status=awaiting` = pending + needs_manual_triage (for the Dashboard card). Decisions save with `.eq('updated_at', …)`, so a change made meanwhile is never overwritten. `m4.sql` ran in Supabase (column order and the API demo run ids were fixed first).
 - Milestone 4 stage 6 done 07.12.2026: Dashboard card "Findings awaiting verification" (count, confirmed / suspected split, opens `findings.html?status=awaiting`) and the hero line "N findings are waiting for verification". The Flaky column in Recent runs already came from `runs.summary`. The Reports card waits for Milestone 5.
-- Milestone 4 stage 7 done 07.12.2026: every DoD item checked live (README, "Milestone 4 Definition of Done"). Milestone 4 waits for the operator's approval.
+- Milestone 4 stage 7 done 07.12.2026: every DoD item checked live (README, "Milestone 4 Definition of Done"). Approved; Milestone 5 builds on it.
+- Milestone 5 (approved report, end of the MVP): **in progress** on branch `milestone-5`. Plan: `../Reprova/MILESTONE-5-PLAN.md`.
+  Decisions taken with the operator on 07.12.2026: the operator writes the text sections (code prefills a draft from data, no AI);
+  up to 2 screenshots embedded per finding in the PDF, other evidence listed; PDF only for an approved version;
+  Projects at risk = the four rules in the plan; an approved version is locked by a trigger, not only by the UI.
 - Decisions taken with the operator for Milestone 2 (not spelled out in the spec):
   1. The runner reports which client `secret_refs` exist in the Keychain (names only) on its
      heartbeat row, in `runs.output`; Readiness reads it. Runner offline means "not checked".
