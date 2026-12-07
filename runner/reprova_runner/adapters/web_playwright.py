@@ -110,13 +110,26 @@ class WebPlaywrightAdapter(TestAdapter):
                 state, actual, exec_error = "error", "Execution error (engine)", detail
             lines.append(f"{type(exc).__name__}: {detail}")
         finally:
+            # F37: the trace (the heavy file) is kept only for a test that failed or hit an error.
+            # A test that passed keeps its log and one screenshot.
+            heavy = state in ("failed", "error")
             trace = self.safe_name(case["id"], attempt, "_trace.zip")
             try:
-                context.tracing.stop(path=str(trace))
-                evidence.append(trace.name)
+                if heavy:
+                    context.tracing.stop(path=str(trace))
+                    evidence.append(trace.name)
+                else:
+                    context.tracing.stop()
             except Exception:
                 pass
-            if state in ("failed", "error"):
+            if state == "passed":
+                shot = self.safe_name(case["id"], attempt, ".png")
+                try:
+                    page.screenshot(path=str(shot), full_page=False, timeout=self.step_timeout_ms)
+                    evidence.append(shot.name)
+                except Exception:
+                    pass
+            if heavy:
                 moment = self.safe_name(case["id"], attempt, "_failure.png")
                 try:
                     self._show(page, focus)

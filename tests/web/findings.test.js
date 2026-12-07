@@ -123,3 +123,20 @@ test('F29: AI is off only when the client switch is explicitly false (missing me
   assert.equal(aiOff({}), false);
   assert.equal(aiOff(undefined), false);
 });
+
+// ---------------------------------------------------------------- Milestone 6: evidence retention (F37)
+import { isPurged, allPurged } from '../../assets/js/findings-logic.js';
+
+test('Verify stays blocked once the retention policy deleted all the evidence', () => {
+  const gone = { id: 'ev1', kind: 'screenshot', path: 'p/r/WEB-02.png', purged_at: AT };
+  const keep = { id: 'ev2', kind: 'repro', path: 'p/r/f1.repro.py' };
+  assert.equal(isPurged(gone), true);
+  assert.equal(isPurged(keep), false);
+  const allGone = finding({ repro: { evidence: [gone] } });
+  assert.equal(allPurged(allGone), true);
+  assert.equal(hasEvidence(allGone), false);            // the AI's refs point at deleted files
+  assert.equal(verifyBlock(allGone), 'evidence_purged');
+  const someLeft = finding({ repro: { evidence: [gone, keep] } });
+  assert.equal(allPurged(someLeft), false);
+  assert.equal(verifyBlock(someLeft), null);
+});

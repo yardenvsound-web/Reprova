@@ -120,5 +120,10 @@ def test_web_failure_keeps_the_screen_at_the_moment_of_failure(web_server, tmp_p
     png = next(d for (_, p), d in db.uploads.items() if p == moment[0])
     width, height = struct.unpack(">II", png[16:24])
     assert (width, height) == (1280, 720)                          # one screen, not the whole page
-    # a case that passed gets no screenshot at all
-    assert not any("WEB-01" in p and p.endswith(".png") for p in paths)
+    # F37: a case that passed keeps its log and one screen, and no trace (the heavy file);
+    # a failure or an engine error keeps its trace
+    passed = sorted(p.rsplit("/", 1)[-1] for p in paths if "WEB-01" in p)
+    assert passed == ["t-web_WEB-01.log", "t-web_WEB-01.png"]
+    assert not any(p.endswith("_trace.zip") for p in paths if "WEB-01" in p or "WEB-03" in p)
+    assert any(p.endswith("t-web_WEB-02_trace.zip") for p in paths)
+    assert any(p.endswith("t-web_WEB-04_trace.zip") for p in paths)

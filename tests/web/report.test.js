@@ -298,3 +298,21 @@ test('template: the Fixed section appears only when there is something to list, 
   const none = toHTML(renderContent({ ...report, snapshot: { ...snap, fixed: [] } }));
   assert.doesNotMatch(none, /sec-fixed/);
 });
+
+// ---------------------------------------------------------------- Milestone 6: evidence retention (F37)
+test('a screenshot deleted by retention is missing from the report, and listed as deleted', () => {
+  const ev = [{ id: 'b', kind: 'screenshot', path: 'x/t_W.png' },
+    { id: 'c', kind: 'screenshot', path: 'x/t_W_failure.png', purged_at: '2026-12-07T10:00:00Z' }];
+  assert.deepEqual(pickShots(ev).map((e) => e.id), ['b']);
+  assert.deepEqual(pickShots([ev[1]]), []);
+});
+
+test('snapshot keeps purged_at, and the template marks the file as deleted', () => {
+  const gone = findings.map((f) => (f.test_case_id === 'WEB-02'
+    ? { ...f, repro: { ...f.repro, evidence: [{ id: 'ev1', kind: 'screenshot', path: 'p/r/WEB-02.png', purged_at: NOW }] } } : f));
+  const snapshot = buildSnapshot(project, runs, gone, CATALOG, NOW);
+  const f = snapshot.findings.find((x) => x.case_id === 'WEB-02');
+  assert.deepEqual(f.evidence, [{ id: 'ev1', kind: 'screenshot', path: 'p/r/WEB-02.png', purged_at: NOW }]);
+  const html = toHTML(content({ snapshot }));
+  assert.match(html, /WEB-02\.png.*deleted by retention policy on/s);
+});

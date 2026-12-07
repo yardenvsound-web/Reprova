@@ -56,9 +56,16 @@ function fillForm() {
   $('f-retention').value = project.client?.retention_days ?? 30;
 }
 
+// F37: 7 to 365 days; an empty or invalid value means 30 (the runner uses the same rule).
+function retentionValue(raw) {
+  const n = Number(raw);
+  if (!Number.isInteger(n) || raw === '') return 30;
+  return Math.min(365, Math.max(7, n));
+}
+
 function readForm() {
   project.client = { ...project.client, name: $('f-client').value.trim(), ai_enabled: $('f-ai').checked,
-    retention_days: Number($('f-retention').value) || 30 };
+    retention_days: retentionValue($('f-retention').value) };
   project.name = $('f-name').value.trim();
   project.product_type = $('f-type').value;
   project.status = $('f-status').value;

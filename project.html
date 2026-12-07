@@ -96,7 +96,7 @@
               <div class="field"><label for="f-minutes" data-i18n="f.maxMinutes">Max minutes</label><input id="f-minutes" type="number" min="1" step="1"></div>
               <div class="field"><label for="f-ai-usd" data-i18n="f.maxAi">Max AI $</label><input id="f-ai-usd" type="number" min="0" step="0.1"></div>
               <div class="field"><label for="f-repro" data-i18n="f.repro">Repro attempts</label><input id="f-repro" type="number" min="0" max="10" step="1"></div>
-              <div class="field"><label for="f-retention" data-i18n="f.retention">Evidence retention (days)</label><input id="f-retention" type="number" min="1" step="1"></div>
+              <div class="field"><label for="f-retention" data-i18n="f.retention">Evidence retention (days)</label><input id="f-retention" type="number" min="7" max="365" step="1" aria-describedby="f-retention-hint"><small id="f-retention-hint" class="muted" data-i18n="f.retentionHint">7 to 365 days. Evidence of older runs is deleted; repro files of open findings are kept.</small></div>
             </div>
           </section>
         </div>

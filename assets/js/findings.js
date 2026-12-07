@@ -3,7 +3,7 @@ import { supabase, boot, loadRunner, el, icon, fmtTime, toast, params, t, aiOffT
 import { apply as applyI18n } from './i18n.js';
 import {
   STATUSES, VERDICTS, SEVERITIES, PRIORITIES, ACTIONS,
-  verdictOf, isExecutionError, verifyBlock, aiOff, checkAction, actionPatch, fieldPatch,
+  verdictOf, isExecutionError, verifyBlock, isPurged, aiOff, checkAction, actionPatch, fieldPatch,
   readFilters, writeFilters, matches, sortFindings, reproLabel, seenCount, confidencePct,
 } from './findings-logic.js';
 import {
@@ -218,6 +218,12 @@ async function signedUrl(path) {
 
 function evidenceItem(ev) {
   const name = ev.path.split('/').pop();
+  if (isPurged(ev)) {   // F37: deleted by the retention policy, no link to a missing file
+    return el('div', { class: 'fev purged' }, el('div', { class: 'fev-head' },
+      el('span', { class: 'mono' }, ev.id), el('span', { class: 'tag' }, t(`evkind.${ev.kind}`)),
+      el('span', { class: 'mono muted' }, name)),
+      el('p', { class: 'muted', style: 'margin:4px 0 0' }, t('ev.purged', { date: fmtTime(ev.purged_at, { dateStyle: 'medium' }) })));
+  }
   const box = el('div', { class: 'fev' }, el('div', { class: 'fev-head' },
     el('span', { class: 'mono' }, ev.id), el('span', { class: 'tag' }, t(`evkind.${ev.kind}`)),
     el('button', { type: 'button', class: 'btn-link mono', onclick: async () => {

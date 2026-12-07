@@ -252,6 +252,7 @@ function renderProgress() {
     if (r.status === 'done' && !r.output?.retest?.applied) note.push(t('rt.notApplied'));
   }
   if (r?.error) note.push(`${t('prog.stopped')}: ${r.error}`);
+  if (r?.output?.retention?.files > 0) note.push(t('ev.runPurged', { date: fmtTime(r.output.retention.purged_at, { dateStyle: 'medium' }) }));
   $('prog-note').textContent = note.join(' · ');
   const outcomes = r?.kind === 'retest' ? (r.output?.retest?.results || []) : [];
   $('retest-out').hidden = !outcomes.length;
@@ -285,9 +286,12 @@ function renderProgress() {
     el('td', {}, pill(x.state)),
     el('td', { style: 'max-width:420px' }, x.actual || '', x.execution_error ? el('div', { class: 'mono muted' }, x.execution_error) : null),
     el('td', { class: 'num' }, String(x.attempts?.length || (x.state === 'skipped' || x.state === 'blocked' ? 0 : 1))),
-    el('td', { class: 'evidence' }, (x.evidence || []).map((path) => el('button', {
-      type: 'button', class: 'btn-link mono', style: 'font-size:11.5px;margin-inline-end:8px', onclick: () => openEvidence(path),
-    }, path.split('/').pop()))))));
+    el('td', { class: 'evidence' }, (x.evidence || []).map((path) => purgedPath(r, path)
+      ? el('span', { class: 'mono muted', style: 'font-size:11.5px;margin-inline-end:8px;text-decoration:line-through',
+        title: t('ev.purged', { date: fmtTime(r.output.retention.purged_at, { dateStyle: 'medium' }) }) }, path.split('/').pop())
+      : el('button', {
+        type: 'button', class: 'btn-link mono', style: 'font-size:11.5px;margin-inline-end:8px', onclick: () => openEvidence(path),
+      }, path.split('/').pop()))))));
 
   $('history-body').replaceChildren(...runs.map((h) => {
     const s = h.summary || {};
@@ -301,6 +305,12 @@ function renderProgress() {
     tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') pick(); });
     return tr;
   }));
+}
+
+// F37: the cleanup deleted every file of this run except the repro files it kept.
+function purgedPath(run, path) {
+  const ret = run?.output?.retention;
+  return Boolean(ret) && !(ret.kept || []).includes(path);
 }
 
 async function openEvidence(path) {

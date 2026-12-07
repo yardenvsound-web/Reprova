@@ -28,6 +28,12 @@ class Database(Protocol):
     def get_run(self, run_id: str) -> dict[str, Any] | None: ...
     def run_findings(self, run_id: str) -> list[dict[str, Any]]: ...
     def record_notify(self, run_id: str, result: dict[str, Any]) -> None: ...
+    def retention_projects(self) -> list[dict[str, Any]]: ...
+    def retention_runs(self, project_id: str, older_than_iso: str) -> list[dict[str, Any]]: ...
+    def project_findings(self, project_id: str) -> list[dict[str, Any]]: ...
+    def list_files(self, bucket: str, prefix: str) -> list[dict[str, Any]]: ...
+    def remove_files(self, bucket: str, paths: list[str]) -> None: ...
+    def record_retention(self, run_id: str, info: dict[str, Any]) -> None: ...
 
 
 class SupabaseDatabase:
@@ -127,3 +133,38 @@ class SupabaseDatabase:
 
     def record_notify(self, run_id, result):
         self.c.rpc("record_notify", {"p_run_id": run_id, "p_result": result}).execute()
+
+    # Milestone 6: evidence retention (F37)
+    def retention_projects(self):
+        res = self.c.table("projects").select("id, client").execute()
+        return res.data or []
+
+    def retention_runs(self, project_id, older_than_iso):
+        res = (self.c.table("runs").select("id, finished_at, output")
+               .eq("project_id", project_id).in_("kind", ["test_run", "retest"])
+               .in_("status", ["done", "error", "cancelled"]).lt("finished_at", older_than_iso)
+               .order("finished_at").execute())
+        return res.data or []
+
+    def project_findings(self, project_id):
+        res = self.c.table("findings").select("id, triage_status, repro").eq("project_id", project_id).execute()
+        return res.data or []
+
+    def list_files(self, bucket, prefix):
+        out, offset = [], 0
+        while True:
+            page = self.c.storage.from_(bucket).list(prefix, {"limit": 1000, "offset": offset}) or []
+            for item in page:
+                if item.get("id") is None:        # a sub-folder, not a file
+                    continue
+                out.append({"path": f"{prefix}/{item['name']}", "size": (item.get("metadata") or {}).get("size", 0)})
+            if len(page) < 1000:
+                return out
+            offset += 1000
+
+    def remove_files(self, bucket, paths):
+        for i in range(0, len(paths), 100):
+            self.c.storage.from_(bucket).remove(paths[i:i + 100])
+
+    def record_retention(self, run_id, info):
+        self.c.rpc("record_retention", {"p_run_id": run_id, "p_info": info}).execute()

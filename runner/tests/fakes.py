@@ -152,3 +152,43 @@ class FakeDB:
                 return False
             self.findings[finding_id].update(copy.deepcopy(fields))
             return True
+
+    # Milestone 6: retention -------------------------------------------------------
+
+    def retention_projects(self):
+        return [{"id": p["id"], "client": copy.deepcopy(p.get("client") or {})} for p in self.projects.values()]
+
+    def retention_runs(self, project_id, older_than_iso):
+        with self.lock:
+            return [copy.deepcopy({k: r.get(k) for k in ("id", "finished_at", "output")}) for r in self.rows.values()
+                    if r.get("project_id") == project_id and r["kind"] in ("test_run", "retest")
+                    and r["status"] in ("done", "error", "cancelled")
+                    and r.get("finished_at") and r["finished_at"] < older_than_iso]
+
+    def project_findings(self, project_id):
+        with self.lock:
+            return [copy.deepcopy(f) for f in self.findings.values() if f["project_id"] == project_id]
+
+    def list_files(self, bucket, prefix):
+        return [{"path": p, "size": len(d)} for (b, p), d in self.uploads.items()
+                if b == bucket and p.startswith(prefix + "/")]
+
+    def remove_files(self, bucket, paths):
+        if bucket != "evidence":
+            raise PermissionError("storage_runner_delete: evidence bucket only")
+        for p in paths:
+            self.uploads.pop((bucket, p), None)
+
+    def record_retention(self, run_id, info):
+        """The same rules as record_retention in supabase/m6.sql."""
+        with self.lock:
+            r = self.rows[run_id]
+            if r["kind"] not in ("test_run", "retest") or r["status"] not in ("done", "error", "cancelled"):
+                return
+            out = r.setdefault("output", {}) or {}
+            r["output"] = out
+            prev = out.get("retention")
+            if prev is None or prev.get("kept"):
+                out["retention"] = {"purged_at": "now", "files": info.get("files", 0), "bytes": info.get("bytes", 0),
+                                    "days": info.get("days", 30), "kept": list(info.get("kept") or [])}
+

@@ -41,7 +41,8 @@ export function snapshotFinding(f) {
     actual: f.actual || '',
     evidence: (Array.isArray(f.repro?.evidence) ? f.repro.evidence : [])
       .filter((e) => e && e.path)
-      .map((e) => ({ id: e.id, kind: e.kind, path: e.path })),
+      .map((e) => (e.purged_at ? { id: e.id, kind: e.kind, path: e.path, purged_at: e.purged_at }
+        : { id: e.id, kind: e.kind, path: e.path })),
     decision: decisionOf(f),
     fix_prompt: f.ai_verdict?.fix_prompt || '',
     occurrences: Array.isArray(f.occurrences) ? f.occurrences.length : 0,
@@ -262,7 +263,7 @@ export function exportBlock(report, runs = []) {
 // The screenshots a report shows: the screen at the moment of failure first, then the full page.
 // Same rule as pick_shots() in runner/reprova_runner/pdf.py.
 export function pickShots(evidence, n = 2) {
-  const shots = (evidence || []).filter((e) => e.kind === 'screenshot');
+  const shots = (evidence || []).filter((e) => e.kind === 'screenshot' && !e.purged_at);   // F37: deleted = missing
   const moment = shots.filter((e) => String(e.path || '').endsWith('_failure.png'));
   const full = shots.filter((e) => !moment.includes(e));
   return [...moment.slice(0, 1), ...full.slice(0, 1), ...moment.slice(1), ...full.slice(1)].slice(0, n);

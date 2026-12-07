@@ -299,3 +299,40 @@ $$;
 
 revoke all on function public.record_notify(uuid, jsonb) from public, anon;
 grant execute on function public.record_notify(uuid, jsonb) to authenticated;
+
+-- ---------------------------------------------------------------- record_retention (F37)
+-- The retention cleanup stores what it deleted from a closed run: output.retention
+-- {purged_at, files, bytes, kept[], days}. Runner role only; test_run or retest that is done, error or
+-- cancelled. Written the first time, and again only while the last record kept repro files (they are
+-- deleted once their finding is closed).
+create or replace function public.record_retention(p_run_id uuid, p_info jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  kept jsonb := coalesce((select jsonb_agg(left(v, 300)) from jsonb_array_elements_text(
+                  case when jsonb_typeof(p_info -> 'kept') = 'array' then p_info -> 'kept' else '[]'::jsonb end) v),
+                '[]'::jsonb);
+begin
+  if public.app_role() <> 'runner' then
+    raise exception 'record_retention: not allowed';
+  end if;
+  update public.runs
+     set output = coalesce(output, '{}'::jsonb) || jsonb_build_object('retention', jsonb_build_object(
+                    'purged_at', now(),
+                    'files',     greatest(coalesce((p_info ->> 'files')::bigint, 0), 0),
+                    'bytes',     greatest(coalesce((p_info ->> 'bytes')::bigint, 0), 0),
+                    'days',      coalesce((p_info ->> 'days')::int, 30),
+                    'kept',      kept))
+   where id = p_run_id
+     and kind in ('test_run', 'retest')
+     and status in ('done', 'error', 'cancelled')
+     and (output -> 'retention' is null
+          or jsonb_array_length(coalesce(output -> 'retention' -> 'kept', '[]'::jsonb)) > 0);
+end;
+$$;
+
+revoke all on function public.record_retention(uuid, jsonb) from public, anon;
+grant execute on function public.record_retention(uuid, jsonb) to authenticated;

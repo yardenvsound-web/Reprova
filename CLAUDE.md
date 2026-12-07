@@ -119,6 +119,13 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   and never reads a recipient from the payload. Tests: tests/test_notify.py (11); runner 136 passed, 1 skipped.
   Live 07.12.2026: workflow active (Gmail credential and recipient set by the operator in n8n only); ping 200, wrong
   secret 403; retest d048dd7c sent the email, n8n execution success, output.notify {sent: true}.
+  Stage 6 done 07.12.2026 (F37): web adapter keeps the trace only for failed/error (passed = log + one viewport
+  screenshot). runner/reprova_runner/cleanup.py: run_cleanup(db, dry_run) by finished_at vs client.retention_days
+  (invalid or outside 7..365 -> 30); lists Storage under project/run; keeps *.repro.py of open findings and revisits
+  such runs until the finding closes; marks repro.evidence[].purged_at; RPC record_retention writes
+  output.retention {purged_at, files, bytes, days, kept}. CLI `cleanup [--dry-run]`; loop runs Scheduler (start + 24 h,
+  not in `once`). UI: findings-logic isPurged/allPurged, verifyBlock 'evidence_purged'; plan.js strikes deleted files;
+  pickShots and pdf.pick_shots skip purged shots; render.js labels them. Real deletion not yet run live.
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
   Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error
   findings only, each with evidence and the latest Verify from audit_trail; coverage per methodology; untested cases and

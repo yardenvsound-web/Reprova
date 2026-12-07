@@ -16,7 +16,7 @@
       not_run: 'Not run', runs: 'Runs', cases: 'Cases', methodology: 'Methodology',
       id: 'ID', finding: 'Finding', severity: 'Severity', priority: 'Priority', target: 'Target', seen: 'Seen',
       critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', none: '—',
-      steps: 'Steps to reproduce', expected: 'Expected', actual: 'Actual', evidence: 'Evidence',
+      steps: 'Steps to reproduce', expected: 'Expected', actual: 'Actual', evidence: 'Evidence', purged: 'deleted by retention policy on {date}',
       decision: 'Decision', verified_by: 'Verified by {actor} on {at}', fix_prompt: 'Fix prompt',
       no_findings: 'No verified findings in this version.', none_listed: 'Nothing to list.',
       only_verified: 'Only findings verified by the QA operator are listed as issues. Suspected findings and test-engine faults are not.',
@@ -36,7 +36,7 @@
       not_run: 'לא רצו', runs: 'הרצות', cases: 'בדיקות', methodology: 'מתודולוגיה',
       id: 'מזהה', finding: 'ממצא', severity: 'חומרה', priority: 'עדיפות', target: 'יעד', seen: 'הופעות',
       critical: 'קריטית', high: 'גבוהה', medium: 'בינונית', low: 'נמוכה', none: '—',
-      steps: 'צעדים לשחזור', expected: 'צפוי', actual: 'בפועל', evidence: 'ראיות',
+      steps: 'צעדים לשחזור', expected: 'צפוי', actual: 'בפועל', evidence: 'ראיות', purged: 'נמחק לפי מדיניות השמירה ב-{date}',
       decision: 'החלטה', verified_by: 'אומת על ידי {actor} ב-{at}', fix_prompt: 'פרומפט לתיקון',
       no_findings: 'אין ממצאים מאומתים בגרסה הזו.', none_listed: 'אין מה לפרט.',
       only_verified: 'רק ממצאים שאומתו על ידי מפעיל ה-QA מופיעים כבעיות. ממצאים חשודים ותקלות של מנוע הבדיקות לא מופיעים.',
@@ -116,7 +116,7 @@
     const shots = ev.map((e) => images[`${f.id}/${e.id}`]).filter(Boolean)
       .map((src) => `<img class="shot" src="${esc(src)}" alt="">`).join('');
     const evList = ev.length
-      ? `<ul class="evidence">${ev.map((e) => `<li>${ltr(e.id)} · ${esc(e.kind)} · ${ltr(String(e.path).split('/').pop())}</li>`).join('')}</ul>`
+      ? `<ul class="evidence">${ev.map((e) => `<li>${ltr(e.id)} · ${esc(e.kind)} · ${ltr(String(e.path).split('/').pop())}${e.purged_at ? ` · <span class="muted">${esc(fill(t.purged, { date: fmtDate(e.purged_at, lang) }))}</span>` : ''}</li>`).join('')}</ul>`
       : `<p class="muted">${esc(t.none)}</p>`;
     const d = f.decision;
     const decision = d ? esc(fill(t.verified_by, { actor: d.actor, at: fmtDate(d.at, lang) })) + (d.note ? ` — ${auto(d.note)}` : '') : esc(t.none);

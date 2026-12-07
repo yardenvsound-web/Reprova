@@ -495,5 +495,9 @@
   "rp.sec.fixed": "Fixed since last report",
   "ai.off": "AI off",
   "ai.offTip": "AI triage is off for this client: no finding is sent to n8n.",
-  "ai.offNote": "AI triage is off for this project. Verify manually from the evidence."
+  "ai.offNote": "AI triage is off for this project. Verify manually from the evidence.",
+  "ev.purged": "Deleted by retention policy on {date}",
+  "ev.runPurged": "Evidence deleted by retention policy on {date}",
+  "fd.block.evidence_purged": "Verify needs evidence, and all of this finding's evidence was deleted by the retention policy.",
+  "f.retentionHint": "7 to 365 days. Evidence of older runs is deleted; repro files of open findings are kept."
 }
