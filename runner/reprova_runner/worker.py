@@ -24,6 +24,9 @@ def handle(job: dict[str, Any], queue: Queue, work_dir: str | None = None, **exe
                 log.info("job %s done (no Test Plan attached)", run_id)
                 return "done"
             return Executor(job, queue, work_dir or ".", **executor_kw).run()
+        if job["kind"] == "report_pdf":
+            from . import pdf   # Playwright is imported only when a PDF is made
+            return pdf.run(job, queue)
         queue.fail(run_id, f"job kind '{job['kind']}' is not implemented yet (arrives in a later milestone)")
         return "error"
     except Exception as exc:  # an engine problem is an execution error, not a product bug

@@ -59,6 +59,11 @@ class FakeDB:
     def upload(self, bucket, path, data, content_type):
         self.uploads[(bucket, path)] = data
 
+    def download(self, bucket, path):
+        if (bucket, path) not in self.uploads:
+            raise FileNotFoundError(f"{bucket}/{path}")
+        return self.uploads[(bucket, path)]
+
     # Milestone 4 ---------------------------------------------------------------
 
     RUNNER_COLUMNS = {"ai_verdict", "repro", "occurrences"}

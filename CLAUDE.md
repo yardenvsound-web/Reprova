@@ -57,7 +57,12 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   Stage 3 done 07.12.2026: `report.html` + `assets/js/report.js` (list view; ?project=ID&v=N; Save with
   `.eq('updated_at', …)`; Approve dialog; Edit = new draft; Export inserts `runs` kind=report_pdf; polling every 5 s;
   the screen copies a finished PDF's path into the version, since the runner may not write projects).
-  Demo state: Booking Web v1 and v2 approved, a report_pdf request for v2 is queued (made while testing).
+  Demo state: Booking Web v1 and v2 approved; v2 has a PDF (reports/<project>/v2/report-en.pdf, made in stage 4).
+  Stage 4 done 07.12.2026: `runner/reprova_runner/pdf.py` handles kind=report_pdf (approved versions only; up to 2
+  screenshots per finding from the evidence bucket as data URIs, a missing one is listed in output, not an error;
+  free text redacted, IDs/dates/approver kept; fix prompt removed when the switch is off; Chromium renders
+  report-template/report.html from file://; uploads report-<lang>.pdf and a standalone .html to the reports bucket;
+  output {pdf_path, html_path, pages, bytes, language, screenshots, missing_screenshots}). `db.download()` added.
   Stage 1 done 07.12.2026: `supabase/m5.sql` (trigger `projects_reports_locked`, demo reports) ran in Supabase.
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
   Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error
