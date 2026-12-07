@@ -107,6 +107,18 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   switch off (read once at run start; missing = on). UI: aiOff() in findings-logic.js, aiOffTag() in ui.js, shown in the
   project header, the Run card and on Findings (row and detail, with "Verify manually" note). The Findings page must
   select projects.client for this. Demo project with AI off: Demo Support Agent (client "Demo Retail", no plan).
+  Stage 5 code done 07.12.2026 (F30): runner/reprova_runner/notify.py; worker.handle calls notify_run after every
+  test_run/retest (done, error, cancelled), never raises. Payload = counts only (no steps, actual, evidence, contacts or
+  target locations); free text (project, client, build, environment) through Redactor.text, ids/times/link untouched
+  (number patterns would mangle uuids). 10 s timeout, one retry on network error or 5xx. Result stored by the RPC
+  record_notify(run_id, result) (security definer, runner only, closed runs, first call only) in output.notify
+  {sent, error, at}. runner.json: n8n_notify_url (empty = off), app_url (link base). n8n workflow "Reprova ·
+  run-finished (F30)" id 3aXQH9ry8Zv34TOu, path reprova-run-finished, Header Auth = "Reprova webhook secret"; source
+  n8n/run-finished.sdk.js, export n8n/run-finished.json (python n8n/export_run_finished.py; no credentials, recipient
+  RECIPIENT_PLACEHOLDER). The Code node rebuilds subject and HTML itself, escapes everything, drops non-http links,
+  and never reads a recipient from the payload. Tests: tests/test_notify.py (11); runner 136 passed, 1 skipped.
+  Live 07.12.2026: workflow active (Gmail credential and recipient set by the operator in n8n only); ping 200, wrong
+  secret 403; retest d048dd7c sent the email, n8n execution success, output.notify {sent: true}.
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
   Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error
   findings only, each with evidence and the latest Verify from audit_trail; coverage per methodology; untested cases and

@@ -147,3 +147,32 @@ $$;
 
 revoke all on function public.record_retest(uuid) from public, anon;
 grant execute on function public.record_retest(uuid) to authenticated;
+
+-- ---------------------------------------------------------------- record_notify (F30)
+-- The runner may not update a run once it is closed (runs_runner_update), so the outcome of the
+-- run-finished email is stored here: output.notify {sent, error, at}. Only for a closed test_run or
+-- retest (runner role only); only the first call writes. The error is cut to 200 characters.
+create or replace function public.record_notify(p_run_id uuid, p_result jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if public.app_role() <> 'runner' then
+    raise exception 'record_notify: not allowed';
+  end if;
+  update public.runs
+     set output = coalesce(output, '{}'::jsonb) || jsonb_build_object('notify', jsonb_build_object(
+                    'sent',  coalesce((p_result ->> 'sent')::boolean, false),
+                    'error', left(p_result ->> 'error', 200),
+                    'at',    now()))
+   where id = p_run_id
+     and kind in ('test_run', 'retest')
+     and status in ('done', 'error', 'cancelled')
+     and output -> 'notify' is null;
+end;
+$$;
+
+revoke all on function public.record_notify(uuid, jsonb) from public, anon;
+grant execute on function public.record_notify(uuid, jsonb) to authenticated;

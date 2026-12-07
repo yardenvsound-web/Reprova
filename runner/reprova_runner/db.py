@@ -26,6 +26,8 @@ class Database(Protocol):
     def get_findings(self, project_id: str, ids: list[str]) -> list[dict[str, Any]]: ...
     def record_retest(self, run_id: str) -> dict[str, Any]: ...
     def get_run(self, run_id: str) -> dict[str, Any] | None: ...
+    def run_findings(self, run_id: str) -> list[dict[str, Any]]: ...
+    def record_notify(self, run_id: str, result: dict[str, Any]) -> None: ...
 
 
 class SupabaseDatabase:
@@ -117,3 +119,11 @@ class SupabaseDatabase:
     def get_run(self, run_id):
         res = self.c.table("runs").select("*").eq("id", run_id).limit(1).execute()
         return res.data[0] if res.data else None
+
+    # Milestone 6: the run-finished email (F30)
+    def run_findings(self, run_id):
+        res = self.c.table("findings").select("id, triage_status").eq("run_id", run_id).execute()
+        return res.data or []
+
+    def record_notify(self, run_id, result):
+        self.c.rpc("record_notify", {"p_run_id": run_id, "p_result": result}).execute()

@@ -96,6 +96,23 @@ class FakeDB:
     def get_run(self, run_id):
         return copy.deepcopy(self.rows.get(run_id))
 
+    def run_findings(self, run_id):
+        with self.lock:
+            return [{"id": f["id"], "triage_status": f.get("triage_status")}
+                    for f in self.findings.values() if f.get("run_id") == run_id]
+
+    def record_notify(self, run_id, result):
+        """The same rules as record_notify in supabase/m6.sql: a closed test run or retest, first call only."""
+        with self.lock:
+            r = self.rows[run_id]
+            if r["kind"] not in ("test_run", "retest") or r["status"] not in ("done", "error", "cancelled"):
+                raise PermissionError("record_notify: not a closed run")
+            if r.get("output") is None:
+                r["output"] = {}
+            if "notify" not in r["output"]:
+                r["output"]["notify"] = {"sent": bool(result.get("sent")),
+                                         "error": (result.get("error") or None), "at": "now"}
+
     def record_retest(self, run_id):
         """The same rules as the SQL function in supabase/m6.sql."""
         with self.lock:

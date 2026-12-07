@@ -5,12 +5,21 @@ import logging
 from typing import Any
 
 from .executor import Executor
+from .notify import KINDS, NotifyClient, notify_run
 from .queue import Queue
 
 log = logging.getLogger("reprova_runner.worker")
 
 
-def handle(job: dict[str, Any], queue: Queue, work_dir: str | None = None, **executor_kw) -> str:
+def handle(job: dict[str, Any], queue: Queue, work_dir: str | None = None, *,
+           notifier: NotifyClient | None = None, app_url: str = "", **executor_kw) -> str:
+    status = _run(job, queue, work_dir, **executor_kw)
+    if job.get("kind") in KINDS:
+        notify_run(queue.db, notifier, job["id"], app_url)   # never raises
+    return status
+
+
+def _run(job: dict[str, Any], queue: Queue, work_dir: str | None = None, **executor_kw) -> str:
     run_id = job["id"]
     try:
         if queue.cancel_requested(run_id):

@@ -1,0 +1,182 @@
+{
+  "name": "Reprova · run-finished (F30)",
+  "nodes": [
+    {
+      "name": "Webhook run-finished",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "reprova-run-finished",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "reprova-run-finished",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Reprova webhook secret"
+        }
+      }
+    },
+    {
+      "name": "Build email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Build the subject and an HTML body from the payload. Every value is escaped; nothing else is read.\nconst b = $input.first().json.body || {};\nif (b.ping === true) return [{ json: { mode: 'ping' } }];\n\nconst esc = (v) => String(v == null ? '' : v).replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst line = (v, n) => String(v == null ? '' : v).replace(/[\\r\\n\\t]+/g, ' ').slice(0, n);\nconst num = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0; };\nconst KINDS = { test_run: 'Run', retest: 'Retest' };\nconst STATUSES = ['done', 'error', 'cancelled'];\n\nconst kind = KINDS[b.kind] ? b.kind : 'test_run';\nconst status = STATUSES.includes(b.status) ? b.status : 'done';\nconst project = line(b.project, 80) || 'Project';\nconst s = b.summary || {};\nconst f = b.findings || {};\nconst r = b.retest || {};\n\nlet subject = '[Reprova] ' + project + ' · ' + KINDS[kind] + ' ' + status;\nif (status === 'done' && kind === 'retest') {\n  subject += ' · ' + num(r.fixed) + ' fixed, ' + num(r.still_failing) + ' still failing'\n    + (num(r.inconclusive) ? ', ' + num(r.inconclusive) + ' inconclusive' : '');\n} else if (status === 'done') {\n  subject += ' · ' + num(s.passed) + ' passed, ' + num(s.failed) + ' failed';\n}\n\nconst row = (k, v) => '<tr><td style=\"padding:2px 12px 2px 0;color:#555\">' + esc(k) + '</td><td><b>' + esc(v) + '</b></td></tr>';\nconst rows = [\n  row('Project', project), row('Client', line(b.client, 80)), row('Kind', KINDS[kind]), row('Status', status),\n  row('Build', line(b.build, 60) || '—'), row('Environment', line(b.environment, 80) || '—'),\n  row('Started', line(b.started_at, 40)), row('Finished', line(b.finished_at, 40)),\n];\nconst counts = [\n  row('Passed', num(s.passed)), row('Failed', num(s.failed)), row('Error', num(s.error)),\n  row('Flaky', num(s.flaky)), row('Skipped', num(s.skipped)), row('Blocked', num(s.blocked)),\n];\nif (kind === 'retest') {\n  counts.push(row('Fixed', num(r.fixed)), row('Still failing', num(r.still_failing)), row('Inconclusive', num(r.inconclusive)));\n} else {\n  counts.push(row('New findings', num(f.new)), row('Pending', num(f.pending)), row('Needs manual triage', num(f.needs_manual_triage)));\n}\n// only http(s) links are shown\nconst link = /^https?:\\/\\/[^\\s\"<>]+$/.test(String(b.link || '')) ? String(b.link).slice(0, 300) : '';\nconst html = '<div style=\"font-family:system-ui,Arial,sans-serif;font-size:14px\">'\n  + '<p>' + esc(subject) + '</p>'\n  + '<table>' + rows.join('') + '</table><br><table>' + counts.join('') + '</table>'\n  + (link ? '<p><a href=\"' + esc(link) + '\">Open the run in Reprova</a></p>' : '')\n  + '<p style=\"color:#888;font-size:12px\">Counts only. Steps, results and evidence stay in Reprova.</p></div>';\nreturn [{ json: { mode: 'email', subject, html } }];"
+      }
+    },
+    {
+      "name": "Ping?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.mode }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "ping"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "name": "Respond ping",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\": true, \"stage\": \"run-finished\", \"received_ping\": true}",
+        "options": {}
+      }
+    },
+    {
+      "name": "Send email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        192
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "RECIPIENT_PLACEHOLDER",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Reprova"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail"
+        }
+      }
+    },
+    {
+      "name": "Respond sent",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\": true, \"sent\": true}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook run-finished": {
+      "main": [
+        [
+          {
+            "node": "Build email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build email": {
+      "main": [
+        [
+          {
+            "node": "Ping?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ping?": {
+      "main": [
+        [
+          {
+            "node": "Respond ping",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Respond sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -20,6 +20,7 @@ from . import config as cfgmod
 from . import secrets
 from .db import Database
 from .db import SupabaseDatabase
+from .notify import NotifyClient
 from .queue import Queue
 from .triage_client import Prices, TriageClient
 from .worker import handle
@@ -58,6 +59,18 @@ def cmd_check(cfg: cfgmod.Config) -> int:
     return 0
 
 
+def make_notifier(cfg: cfgmod.Config) -> NotifyClient | None:
+    """F30: the run-finished email client, or None when n8n_notify_url is not set."""
+    if not cfg.n8n_notify_url:
+        log.info("run-finished email off (no n8n_notify_url in runner.json)")
+        return None
+    try:
+        return NotifyClient(cfg.n8n_notify_url, secrets.get(secrets.WEBHOOK_SECRET), timeout=10)
+    except Exception as exc:   # no secret: runs go on, without the email
+        log.warning("run-finished email off: %s", exc)
+        return None
+
+
 def secret_report(db: Database) -> dict | None:
     """Names of client credential refs found in the Keychain (F04), shown by Readiness."""
     try:
@@ -81,6 +94,7 @@ def loop(cfg: cfgmod.Config, once: bool) -> int:
     except Exception as exc:   # findings still get saved, as needs_manual_triage
         log.warning("n8n triage webhook not reachable: %s", exc)
     prices = Prices(cfg.ai_input_usd_per_m, cfg.ai_output_usd_per_m)
+    notifier = make_notifier(cfg)
 
     last_beat = 0.0
     log.info("runner %s started (poll %ss, heartbeat %ss)", cfg.runner_id, cfg.poll_seconds, cfg.heartbeat_seconds)
@@ -91,7 +105,7 @@ def loop(cfg: cfgmod.Config, once: bool) -> int:
             last_beat = now
         job = q.claim_next()
         if job:
-            handle(job, q, cfg.work_dir, triage_client=triage, prices=prices)
+            handle(job, q, cfg.work_dir, triage_client=triage, prices=prices, notifier=notifier, app_url=cfg.app_url)
             q.beat(output=secret_report(db))
             last_beat = time.monotonic()
             if once:
@@ -109,7 +123,7 @@ def cmd_retest(cfg: cfgmod.Config, run_id: str) -> int:
     if not job or job.get("kind") != "retest":
         print(f"Run {run_id} is not a queued retest (or another runner took it).")
         return 1
-    status = handle(job, q, cfg.work_dir)
+    status = handle(job, q, cfg.work_dir, notifier=make_notifier(cfg), app_url=cfg.app_url)
     run = db.get_run(run_id) or {}
     print(f"Retest {run_id}: {status}", (run.get("output") or {}).get("retest", {}).get("applied", ""))
     return 0 if status == "done" else 1
