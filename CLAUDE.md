@@ -52,12 +52,14 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   Decisions taken with the operator on 07.12.2026: the operator writes the text sections (code prefills a draft from data, no AI);
   up to 2 screenshots embedded per finding in the PDF, other evidence listed; PDF only for an approved version;
   Projects at risk = the four rules in the plan; an approved version is locked by a trigger, not only by the UI.
+  Reports are in English only (operator's decision, 07.12.2026): no language option, no Hebrew in the template, no
+  `language` field on a version. The console UI stays English + Hebrew.
   Stage 1 done 07.12.2026: `supabase/m5.sql` (trigger `projects_reports_locked`, demo reports) ran in Supabase.
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
   Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error
   findings only, each with evidence and the latest Verify from audit_trail; coverage per methodology; untested cases and
   parts; draftSections; version rules) and `report-template/` (report.html, report.css, render.js). render.js is a
-  classic script (no import/export) with the en/he strings inside, so the same file runs in a page, in Playwright from
+  classic script (no import/export) with the English strings inside, so the same file runs in a page, in Playwright from
   file:// and in node --test. `toHTML(content, {images})` is pure; with fix prompts off the prompt is never built.
 - Decisions taken with the operator for Milestone 2 (not spelled out in the spec):
   1. The runner reports which client `secret_refs` exist in the Keychain (names only) on its

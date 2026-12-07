@@ -5,6 +5,7 @@
 //   content: renderContent(report) from assets/js/report-logic.js
 //   opts.images: { "<finding id>/<evidence id>": "data:image/png;base64,..." } (the runner embeds them)
 (function () {
+  // Reports are in English only (operator's decision, 07.12.2026).
   const STRINGS = {
     en: {
       title: 'QA report', client: 'Client', product: 'Product', version: 'Version', build: 'Build',
@@ -24,24 +25,6 @@
       reason_not_run: 'Not run', reason_no_cases: 'No test cases', part: 'Part', times: '{n}×',
       page: 'Page', no_snapshot: 'The data for this version has not been built yet.',
     },
-    he: {
-      title: 'דו״ח QA', client: 'לקוח', product: 'מוצר', version: 'גרסה', build: 'Build',
-      date: 'תאריך', prepared_by: 'הוכן על ידי', approved: 'מאושר', draft: 'טיוטה, לא מאושר',
-      scope: 'היקף', exclusions: 'החרגות ומגבלות', summary: 'סיכום הרצה', coverage: 'כיסוי בדיקות',
-      findings: 'ממצאים מאומתים', clusters: 'אשכולות שורש', risks: 'סיכונים',
-      recommendations: 'המלצות', untested: 'מה לא נבדק',
-      passed: 'עברו', failed: 'נכשלו', error: 'תקלת הרצה', flaky: 'Flaky', blocked: 'חסומות', skipped: 'דולגו',
-      not_run: 'לא רצו', runs: 'הרצות', cases: 'בדיקות', methodology: 'מתודולוגיה',
-      id: 'מזהה', finding: 'ממצא', severity: 'חומרה', priority: 'עדיפות', target: 'יעד', seen: 'הופעות',
-      critical: 'קריטית', high: 'גבוהה', medium: 'בינונית', low: 'נמוכה', none: '—',
-      steps: 'צעדים לשחזור', expected: 'צפוי', actual: 'בפועל', evidence: 'ראיות',
-      decision: 'החלטה', verified_by: 'אומת על ידי {actor} ב-{at}', fix_prompt: 'פרומפט לתיקון',
-      no_findings: 'אין ממצאים מאומתים בגרסה הזו.', none_listed: 'אין מה לפרט.',
-      only_verified: 'רק ממצאים שאומתו על ידי מפעיל ה-QA מופיעים כבעיות. ממצאים חשודים ותקלות של מנוע הבדיקות לא מופיעים.',
-      clusters_na: 'לא זמין בגרסה הזו.', reason_skipped: 'דולגה', reason_blocked: 'חסומה',
-      reason_not_run: 'לא רצה', reason_no_cases: 'אין בדיקות', part: 'חלק', times: '{n}×',
-      page: 'עמוד', no_snapshot: 'הנתונים לגרסה הזו עוד לא נבנו.',
-    },
   };
 
   const SEV_CLASS = { critical: 'bad', high: 'bad', medium: 'warn', low: 'info' };
@@ -49,7 +32,7 @@
   function esc(v) {
     return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
-  // ids, paths, code and prompts stay left-to-right inside a Hebrew report
+  // ids, paths and code in the mono font
   function ltr(v, cls = 'mono') {
     return `<bdi dir="ltr" class="${cls}">${esc(v)}</bdi>`;
   }
@@ -62,11 +45,11 @@
     if (!s) return `<p class="muted">${esc(t.none_listed)}</p>`;
     return s.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
   }
-  function fmtDate(iso, lang) {
+  function fmtDate(iso) {
     if (!iso) return '';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return esc(iso);
-    return d.toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-GB', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    return d.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
   }
   function fill(s, vars) {
     return s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
@@ -104,7 +87,7 @@
     }</tbody></table>`;
   }
 
-  function findingCard(f, t, lang, withPrompt, images) {
+  function findingCard(f, t, withPrompt, images) {
     const steps = (f.steps || []).length
       ? `<ol class="steps">${f.steps.map((s) => `<li>${auto(typeof s === 'string' ? s : JSON.stringify(s))}</li>`).join('')}</ol>`
       : `<p class="muted">${esc(t.none)}</p>`;
@@ -115,7 +98,7 @@
       ? `<ul class="evidence">${ev.map((e) => `<li>${ltr(e.id)} · ${esc(e.kind)} · ${ltr(String(e.path).split('/').pop())}</li>`).join('')}</ul>`
       : `<p class="muted">${esc(t.none)}</p>`;
     const d = f.decision;
-    const decision = d ? esc(fill(t.verified_by, { actor: d.actor, at: fmtDate(d.at, lang) })) + (d.note ? ` — ${auto(d.note)}` : '') : esc(t.none);
+    const decision = d ? esc(fill(t.verified_by, { actor: d.actor, at: fmtDate(d.at) })) + (d.note ? ` — ${auto(d.note)}` : '') : esc(t.none);
     // With the switch off the prompt is not built at all, so it is in neither the HTML nor the PDF.
     const prompt = withPrompt && f.fix_prompt
       ? `<h4>${esc(t.fix_prompt)}</h4><pre dir="ltr" class="prompt">${esc(f.fix_prompt)}</pre>` : '';
@@ -138,8 +121,7 @@
   }
 
   function toHTML(content, opts = {}) {
-    const lang = content?.language === 'he' ? 'he' : 'en';
-    const t = STRINGS[lang];
+    const t = STRINGS.en;
     const snap = content?.snapshot;
     const sec = content?.sections || {};
     const images = opts.images || {};
@@ -149,14 +131,14 @@
     const meta = [
       [t.client, esc(p.client)], [t.product, esc(p.name)],
       [t.version, ltr('v' + (content?.version ?? ''))], [t.build, build ? ltr(build) : esc(t.none)],
-      [t.date, fmtDate(content?.approved_at || content?.created_at, lang)],
+      [t.date, fmtDate(content?.approved_at || content?.created_at)],
       [t.prepared_by, ltr(content?.approved_by || content?.created_by || '', 'plain')],
     ].map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('');
 
     const head = `<header class="cover">
       <div class="brand">Reprova</div>
       <h1>${esc(t.title)}${p.name ? ` · ${esc(p.name)}` : ''}</h1>
-      <p class="state ${approved ? 'ok' : 'draft'}">${esc(approved ? `${t.approved} · ${fmtDate(content.approved_at, lang)}` : t.draft)}</p>
+      <p class="state ${approved ? 'ok' : 'draft'}">${esc(approved ? `${t.approved} · ${fmtDate(content.approved_at)}` : t.draft)}</p>
       <dl class="meta">${meta}</dl>
       <p class="note">${esc(t.only_verified)}</p>
     </header>`;
@@ -171,20 +153,17 @@
       + section('exclusions', t.exclusions, para(sec.exclusions, t))
       + section('summary', t.summary, summaryBlock(snap, t))
       + section('coverage', t.coverage, coverageBlock(snap, t))
-      + section('findings', t.findings, findingsTable(list, t) + list.map((f) => findingCard(f, t, lang, withPrompt, images)).join(''))
+      + section('findings', t.findings, findingsTable(list, t) + list.map((f) => findingCard(f, t, withPrompt, images)).join(''))
       + section('clusters', t.clusters, `<p class="muted">${esc(t.clusters_na)}</p>`)
       + section('risks', t.risks, para(sec.risks, t))
       + section('recommendations', t.recommendations, para(sec.recommendations, t))
       + section('untested', t.untested, untestedBlock(snap, t));
   }
 
-  // Writes the report into the current page and sets its language and direction.
+  // Writes the report into the current page.
   function render(content, opts = {}) {
     const doc = opts.document || globalThis.document;
-    const lang = content?.language === 'he' ? 'he' : 'en';
-    doc.documentElement.lang = lang;
-    doc.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
-    doc.title = `${STRINGS[lang].title}${content?.snapshot?.project?.name ? ' · ' + content.snapshot.project.name : ''} · v${content?.version ?? ''}`;
+    doc.title = `${STRINGS.en.title}${content?.snapshot?.project?.name ? ' · ' + content.snapshot.project.name : ''} · v${content?.version ?? ''}`;
     const root = doc.getElementById('report');
     root.innerHTML = toHTML(content, opts);
     return root;
