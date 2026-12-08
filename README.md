@@ -114,8 +114,8 @@ Checked on 07.12.2026 (acceptance, stage 7 of `MILESTONE-6-PLAN.md`):
       shows the files struck through, without links. Findings: deleted evidence shows "Deleted by retention
       policy on <date>" and Verify stays blocked when all of it is gone (checked on a demo finding,
       then restored). `runner/tests/test_cleanup.py` covers the repro-file rule.
-- [ ] Booking Web report v3 (draft) has *Fixed since last report* with WEB-02; **approval and the PDF are
-      the operator's step.**
+- [x] Booking Web report v3 has *Fixed since last report* with WEB-02; approved by the operator 08.12.2026,
+      PDF exported (`v3/report-en.pdf`, 2 pages, run done).
 - [x] Projects at risk: "A fixed finding failed again" (decision 5), `tests/web/dashboard.test.js`.
 - [x] Secret scan: the repo (Keychain values compared without printing; only the public anon key; the
       operator address in the seed SQL since Milestone 1), `n8n/run-finished.json` (no credentials, no

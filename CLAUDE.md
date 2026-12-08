@@ -129,7 +129,7 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   Stage 7 (acceptance) 07.12.2026, results in README "Milestone 6 Definition of Done". Added decision 5:
   dashboard-logic failedAgain() and risk rule fixed_failed_again (a fixed finding seen by a later test_run;
   stays fixed, ranked after unreported_severe). Live retention: run 3ba79f34 (Demo Plugin) was moved back 34
-  days and cleaned (23 files). Open: report v3 of Booking Web is a draft (operator approves, then PDF);
+  days and cleaned (23 files). Report v3 of Booking Web approved by the operator 08.12.2026, PDF exported (2 pages);
   n8n stored the X-QA-Secret header in executions; redaction is Enterprise-only, so since 08.12.2026 both
   workflows save no successful production executions (the 70 older ones were deleted, 0 left).
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
