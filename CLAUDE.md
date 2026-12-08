@@ -78,7 +78,7 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   (the viewport at the moment of failure, failing element scrolled into view and outlined red); report and PDF
   pick it first (pickShots / pick_shots). Existing findings keep their evidence (linking only adds occurrences).
   Stage 1 done 07.12.2026: `supabase/m5.sql` (trigger `projects_reports_locked`, demo reports) ran in Supabase.
-- Milestone 6 (Retest, AI switch, run-finished mail, evidence retention; first of the Should): **acceptance done 07.12.2026, waiting for the operator's approval** on branch
+- Milestone 6 (Retest, AI switch, run-finished mail, evidence retention; first of the Should): **approved by the operator on 08.12.2026** (redaction step done as "no saved successful executions", report v3 approved + PDF) on branch
   `milestone-6`. Plan: `../Reprova/MILESTONE-6-PLAN.md`, approved by the operator on 07.12.2026 with every recommendation
   in its section 4 (record_retest RPC marks fixed; 3 attempts, all must pass; only verified findings; a different failure
   stays still_failing, no new finding; a fixed finding that fails again in a normal run only gets an occurrence plus a

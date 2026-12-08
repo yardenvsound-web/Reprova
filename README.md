@@ -96,7 +96,7 @@ python -m reprova_runner run                  # keep it running
 6. Report ► Edit makes a new draft with *Fixed since last report*.
 
 ## Milestone 6 Definition of Done
-Checked on 07.12.2026 (acceptance, stage 7 of `MILESTONE-6-PLAN.md`):
+Checked on 07.12.2026 (acceptance, stage 7 of `MILESTONE-6-PLAN.md`). **Approved by the operator on 08.12.2026.**
 - [x] Retest from the UI with the runner off: two `retest` runs stayed *queued*, then `once` ran them.
       API-02 (build 1.4.1-fix) ► still failing, a new occurrence, a `retest_links` entry; WEB-94 (a seeded
       finding with no repro file) ► inconclusive, unchanged. The fixed path ran live in stage 3: WEB-02 on
