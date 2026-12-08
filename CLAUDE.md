@@ -143,6 +143,10 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   assert_text now waits for the element, then re-reads its text until it contains the value or the wait ends
   (element never there = error, text never matches = failed). Needed for Hostly's demo sign-in (5-8 s).
   Tests: `runner/tests/test_web_timeout.py`. Hint text in i18n `f.stepsHint.web_playwright`.
+  Fixed 08.12.2026 (branch `web-shared-browser`, found by the first Hostly run): a project with two Web targets
+  errored on every case of the second target (Playwright sync API allows one instance per thread). All Web
+  targets of a run now share one browser (`_SharedBrowser`, ref-counted, closed by the last cleanup); each case
+  still gets its own context. Test: test_adapters_demo `test_two_web_targets_in_one_run_share_one_browser`.
 - Decisions taken with the operator for Milestone 2 (not spelled out in the spec):
   1. The runner reports which client `secret_refs` exist in the Keychain (names only) on its
      heartbeat row, in `runs.output`; Readiness reads it. Runner offline means "not checked".
