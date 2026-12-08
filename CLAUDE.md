@@ -147,6 +147,10 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   errored on every case of the second target (Playwright sync API allows one instance per thread). All Web
   targets of a run now share one browser (`_SharedBrowser`, ref-counted, closed by the last cleanup); each case
   still gets its own context. Test: test_adapters_demo `test_two_web_targets_in_one_run_share_one_browser`.
+  Added 08.12.2026 (branch `web-select-viewport`, for CartWise): Web steps `select` {selector, value: option
+  value or label}, `assert_no_text` {selector, contains} (reads once when the element exists, so put an
+  assert_text first that proves the content loaded) and `viewport` {width, height: 200-4000}. A bad viewport
+  is an execution error. Tests: `runner/tests/test_web_select_viewport.py`.
 - Decisions taken with the operator for Milestone 2 (not spelled out in the spec):
   1. The runner reports which client `secret_refs` exist in the Keychain (names only) on its
      heartbeat row, in `runs.output`; Readiness reads it. Runner offline means "not checked".

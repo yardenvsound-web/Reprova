@@ -222,7 +222,7 @@
   "f.expected": "Expected",
   "f.method": "Methodology",
   "f.steps": "Steps (JSON)",
-  "f.stepsHint.web_playwright": "Web: goto {path} · fill {selector, value or secret} · click {selector} · assert_text {selector, contains} · any step: timeout_ms (500–60000, for slow pages)",
+  "f.stepsHint.web_playwright": "Web: goto {path} · fill {selector, value or secret} · click {selector} · select {selector, value} · assert_text {selector, contains} · assert_no_text {selector, contains} · viewport {width, height} · any step: timeout_ms (500–60000, for slow pages)",
   "f.stepsHint.api_pytest": "API: one request {method: GET, path, expected_status, assert_json, auth: <ref>}",
   "f.stepsHint.desktop_plugin": "Desktop/Plugin (sandbox, nothing installed on the Mac): pkg_sha256 · pkg_signed · pkg_gatekeeper · payload_contains {paths} · install · assert_exists / assert_absent {paths} · make_files {dir, files} · snapshot / assert_unchanged {dir} · run {path, args} · assert_exit {code} · assert_output {contains} · assert_deterministic {times} · assert_duration {max_ms}. Paths: {root} {home} {work}",
   "case.err.json": "Steps must be a JSON list: {msg}",

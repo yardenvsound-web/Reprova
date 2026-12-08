@@ -6,6 +6,12 @@ Case steps:
   {"action": "fill", "selector": "#password", "secret": "demo_web_login"}   value from the Keychain
   {"action": "click", "selector": "button[type=submit]"}
   {"action": "assert_text", "selector": "#message", "contains": "Please enter"}
+  {"action": "select", "selector": "#city", "value": "Haifa"}         picks the option by its value or label
+  {"action": "assert_no_text", "selector": "#results", "contains": "0 items"}
+  {"action": "viewport", "width": 375, "height": 812}                 a phone-size screen from here on
+
+assert_no_text reads the element once, as soon as it exists: put an assert_text before it that proves the
+content has loaded, otherwise it can pass on a page that is still empty.
 
 Any step may carry "timeout_ms" (500-60000): how long that step waits, for a slow page such as a sign-in
 that redirects. Without it a step waits step_timeout_ms (4 s) and goto waits 8 s. assert_text waits until
@@ -30,6 +36,7 @@ from .base import TestAdapter
 # Navigation errors that mean "the environment is not there", not "the product is wrong".
 MIN_STEP_MS, MAX_STEP_MS = 500, 60000
 GOTO_TIMEOUT_MS = 8000
+MIN_SIDE, MAX_SIDE = 200, 4000   # viewport width and height, in pixels
 UNREACHABLE = ("ERR_CONNECTION_REFUSED", "ERR_NAME_NOT_RESOLVED", "ERR_CONNECTION_TIMED_OUT",
                "ERR_ADDRESS_UNREACHABLE", "ERR_BLOCKED_BY_ADMINISTRATOR", "ERR_INTERNET_DISCONNECTED")
 
@@ -102,7 +109,7 @@ class WebPlaywrightAdapter(TestAdapter):
         return None
 
     def discover_capabilities(self) -> dict[str, Any]:
-        return {"steps": ["goto", "fill", "click", "assert_text"], "evidence": ["log", "trace", "screenshot"]}
+        return {"steps": ["goto", "fill", "click", "select", "assert_text", "assert_no_text", "viewport"], "evidence": ["log", "trace", "screenshot"]}
 
     def execute(self, case, attempt=1):
         started_at, t0 = now_iso(), perf_counter()
@@ -137,6 +144,22 @@ class WebPlaywrightAdapter(TestAdapter):
                 elif op == "click":
                     lines.append(f"click {step['selector']}")
                     page.locator(step["selector"]).click(timeout=wait)
+                elif op == "select":
+                    value = str(step.get("value", ""))
+                    lines.append(f"select {step['selector']} = {value}")
+                    page.locator(step["selector"]).select_option(value, timeout=wait)
+                elif op == "viewport":
+                    width, height = viewport_size(step)
+                    lines.append(f"viewport {width}x{height}")
+                    page.set_viewport_size({"width": width, "height": height})
+                elif op == "assert_no_text":
+                    expected = expected or f"{step['selector']} does not contain {step['contains']!r}"
+                    loc = page.locator(step["selector"])
+                    loc.wait_for(state="attached", timeout=wait)
+                    text = loc.inner_text(timeout=1000)
+                    lines.append(f"assert_no_text {step['selector']} contains {step['contains']!r}: got {text!r}")
+                    if step["contains"] in text:
+                        raise AssertionError(f"Did not expect {step['contains']!r} in {step['selector']}, got {text!r}")
                 elif op == "assert_text":
                     expected = expected or f"{step['selector']} contains {step['contains']!r}"
                     text = self._wait_for_text(page, step["selector"], step["contains"], wait)
@@ -242,3 +265,14 @@ def step_timeout(step: dict[str, Any], default_ms: int) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not MIN_STEP_MS <= value <= MAX_STEP_MS:
         raise ValueError(f"timeout_ms must be a number from {MIN_STEP_MS} to {MAX_STEP_MS}, got {value!r}")
     return int(value)
+
+
+def viewport_size(step: dict[str, Any]) -> tuple[int, int]:
+    """Width and height of a viewport step. A bad value is the test's problem (an execution error)."""
+    sides = []
+    for key in ("width", "height"):
+        value = step.get(key)
+        if isinstance(value, bool) or not isinstance(value, int) or not MIN_SIDE <= value <= MAX_SIDE:
+            raise ValueError(f"viewport {key} must be a whole number from {MIN_SIDE} to {MAX_SIDE}, got {value!r}")
+        sides.append(value)
+    return sides[0], sides[1]
