@@ -76,6 +76,9 @@ python -m reprova_runner run                  # keep it running
 - n8n: import `n8n/run-finished.json` (or rebuild it from `n8n/run-finished.sdk.js`). On the webhook pick
   "Reprova webhook secret"; on *Send email* connect a Gmail credential and replace `RECIPIENT_PLACEHOLDER`
   with the one test address. The recipient lives only in n8n, never in a payload. Activate the workflow.
+- n8n, both workflows (triage and run-finished), *Settings*: **Save successful production executions = Do not
+  save**, failed ones = Save, manual ones = Do not save. n8n would otherwise keep the `X-QA-Secret` header and
+  the caller's IP in every execution; execution-data redaction is Enterprise-only.
 - `runner.json`: `n8n_notify_url` (empty = no email) and `app_url` (the base of the link in the email).
 - Fixed build for the Retest demo: `python fixtures/demo_targets.py --build 1.4.1-fix`.
 
@@ -117,8 +120,9 @@ Checked on 07.12.2026 (acceptance, stage 7 of `MILESTONE-6-PLAN.md`):
 - [x] Secret scan: the repo (Keychain values compared without printing; only the public anon key; the
       operator address in the seed SQL since Milestone 1), `n8n/run-finished.json` (no credentials, no
       address), the run-finished payloads and the email bodies in n8n (counts, client name, environment,
-      link). **Open:** n8n keeps the `X-QA-Secret` header (and the caller's IP) in every execution of
-      both workflows; turn on execution-data redaction for production runs in their settings.
+      link). n8n kept the `X-QA-Secret` header (and the caller's IP) in every execution of both workflows;
+      redaction is Enterprise-only, so since 08.12.2026 both save no successful production executions
+      (checked: a ping to each left no execution); the 70 older executions were deleted (n8n lists 0).
 - [x] Tests: runner 156 passed, 1 skipped; `npm test` 54/54.
 
 ## Milestone 5 setup (once)

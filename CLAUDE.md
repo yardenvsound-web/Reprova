@@ -130,7 +130,8 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   dashboard-logic failedAgain() and risk rule fixed_failed_again (a fixed finding seen by a later test_run;
   stays fixed, ranked after unreported_severe). Live retention: run 3ba79f34 (Demo Plugin) was moved back 34
   days and cleaned (23 files). Open: report v3 of Booking Web is a draft (operator approves, then PDF);
-  n8n stores the X-QA-Secret header in executions (turn on execution redaction for both workflows).
+  n8n stored the X-QA-Secret header in executions; redaction is Enterprise-only, so since 08.12.2026 both
+  workflows save no successful production executions (the 70 older ones were deleted, 0 left).
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
   Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error
   findings only, each with evidence and the latest Verify from audit_trail; coverage per methodology; untested cases and
