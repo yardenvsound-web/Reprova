@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   verdictOf, hasEvidence, verifyBlock, checkAction, actionPatch, fieldPatch,
-  readFilters, writeFilters, matches, sortFindings, reproLabel, seenCount, awaitingSummary,
+  readFilters, writeFilters, matches, sortFindings, reproLabel, seenCount, awaitingSummary, aiOff,
 } from '../../assets/js/findings-logic.js';
 
 const AT = '2026-12-07T10:00:00.000Z';
@@ -25,6 +25,7 @@ test('Verify is blocked without evidence, without severity, and always for an ex
   assert.equal(verifyBlock(finding({ severity: null })), 'no_severity');
   assert.equal(verifyBlock(finding({ ai_verdict: { verdict: 'execution_error', evidence_refs: ['ev1'] } })), 'execution_error');
   assert.equal(verifyBlock(finding({ triage_status: 'verified' })), 'already');
+  assert.equal(verifyBlock(finding({ triage_status: 'fixed' })), 'fixed');   // Milestone 6: a retest proved the fix
   // a file kept with the finding is evidence even when the AI listed no refs (manual triage)
   assert.equal(verifyBlock(finding({ ai_verdict: {} })), null);
 });
@@ -113,4 +114,29 @@ test('the Dashboard card counts only undecided findings, split by verdict', () =
   ]);
   assert.deepEqual(s, { total: 4, confirmed: 1, suspected: 1, other: 2 });
   assert.deepEqual(awaitingSummary(null), { total: 0, confirmed: 0, suspected: 0, other: 0 });
+});
+
+test('F29: AI is off only when the client switch is explicitly false (missing means on, as in the runner)', () => {
+  assert.equal(aiOff({ client: { ai_enabled: false } }), true);
+  assert.equal(aiOff({ client: { ai_enabled: true } }), false);
+  assert.equal(aiOff({ client: {} }), false);
+  assert.equal(aiOff({}), false);
+  assert.equal(aiOff(undefined), false);
+});
+
+// ---------------------------------------------------------------- Milestone 6: evidence retention (F37)
+import { isPurged, allPurged } from '../../assets/js/findings-logic.js';
+
+test('Verify stays blocked once the retention policy deleted all the evidence', () => {
+  const gone = { id: 'ev1', kind: 'screenshot', path: 'p/r/WEB-02.png', purged_at: AT };
+  const keep = { id: 'ev2', kind: 'repro', path: 'p/r/f1.repro.py' };
+  assert.equal(isPurged(gone), true);
+  assert.equal(isPurged(keep), false);
+  const allGone = finding({ repro: { evidence: [gone] } });
+  assert.equal(allPurged(allGone), true);
+  assert.equal(hasEvidence(allGone), false);            // the AI's refs point at deleted files
+  assert.equal(verifyBlock(allGone), 'evidence_purged');
+  const someLeft = finding({ repro: { evidence: [gone, keep] } });
+  assert.equal(allPurged(someLeft), false);
+  assert.equal(verifyBlock(someLeft), null);
 });

@@ -292,11 +292,20 @@ class Executor:
         self.q.beat()
 
     # ---------------------------------------------------------------- end of run
+    def _output(self) -> dict:
+        """What goes into runs.output when the run closes (a retest adds its own). "ai" says
+        whether the client's AI switch was on for this run (F29), read once when it started."""
+        out = {"findings": self.findings.stats()} if self.findings else {}
+        if self.triager:
+            out["ai"] = "on" if self.triager.enabled else "off"
+        return out
+
     def _close(self, stop: str | None, budget: Budget, work: Path) -> str:
         fields = {"results": self.results, "summary": summarize(self.results),
                   "evidence_paths": self.evidence_paths}
-        if self.findings:
-            fields["output"] = {"findings": self.findings.stats()}
+        output = self._output()
+        if output:
+            fields["output"] = output
         if self.triager:
             fields["ai_cost_usd"] = round(self.triager.spent, 4)
         if not self.upload_failed:

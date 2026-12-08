@@ -2,6 +2,7 @@
 
   python fixtures/demo_targets.py            Booking Web on :8765 and Customer API on :8766
   python fixtures/demo_targets.py --web-only (or --api-only)
+  python fixtures/demo_targets.py --build 1.4.1-fix   the fixed build for Retest (Milestone 6)
 
 Stop it (Ctrl+C) to see a run come back `blocked`: an environment that is down is not a failure.
 
@@ -11,6 +12,9 @@ Seeded behaviour, matched by the demo Test Plans in supabase/m2.sql:
   API  /api/quote  returns 200 for 0 nights instead of 400       (bug -> failed)
   API  /api/availability  fails every other call                 (-> flaky)
   API  /api/customers     requires any bearer token              (401 without one)
+
+Build 1.4.1-fix (--build 1.4.1-fix): the booking form refuses fewer than one night, so a Retest of the
+zero-nights finding passes. Every other defect stays, so a Retest of the API quote finding still fails.
 """
 from __future__ import annotations
 
@@ -28,9 +32,20 @@ BOOKING_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8"><ti
 <button type="submit">Book</button></form><div id="message" role="status"></div>
 <script>document.getElementById('booking').addEventListener('submit', function (e) {
   e.preventDefault();
-  // DEMO BUG: accepts 0 or negative nights with no validation
-  document.getElementById('message').textContent = 'Booking saved';
+  /*SUBMIT*/
 });</script></body></html>"""
+
+# DEMO BUG: accepts 0 or negative nights with no validation
+SUBMIT_BUGGY = "document.getElementById('message').textContent = 'Booking saved';"
+# Build 1.4.1-fix: the fix
+SUBMIT_FIXED = ("var n = parseInt(document.getElementById('nights').value, 10);\n"
+                "  document.getElementById('message').textContent =\n"
+                "    n >= 1 ? 'Booking saved' : 'Please book at least one night';")
+FIXED_BUILD = "1.4.1-fix"
+
+
+def booking_html(build: str) -> str:
+    return BOOKING_HTML.replace("/*SUBMIT*/", SUBMIT_FIXED if build == FIXED_BUILD else SUBMIT_BUGGY)
 
 LOGIN_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Demo Bookings · Sign in</title></head>
 <body><h1>Sign in</h1>
@@ -65,10 +80,12 @@ class Base(BaseHTTPRequestHandler):
 
 
 class WebHandler(Base):
+    build = "1.4.0"
+
     def do_GET(self):
         path = urlsplit(self.path).path
         if path == "/":
-            self.send(200, BOOKING_HTML, "text/html; charset=utf-8")
+            self.send(200, booking_html(self.build), "text/html; charset=utf-8")
         elif path == "/login":
             self.send(200, LOGIN_HTML, "text/html; charset=utf-8")
         else:
@@ -115,11 +132,13 @@ def main() -> None:
     p.add_argument("--api-only", action="store_true")
     p.add_argument("--web-port", type=int, default=8765)
     p.add_argument("--api-port", type=int, default=8766)
+    p.add_argument("--build", default="1.4.0", help=f"1.4.0 (defects) or {FIXED_BUILD} (booking fix)")
     a = p.parse_args()
+    WebHandler.build = a.build
     servers = []
     if not a.api_only:
         servers.append(serve(WebHandler, a.web_port))
-        print(f"Demo Booking Web   http://localhost:{a.web_port}")
+        print(f"Demo Booking Web   http://localhost:{a.web_port}   build {a.build}")
     if not a.web_only:
         servers.append(serve(ApiHandler, a.api_port))
         print(f"Demo Customer API  http://localhost:{a.api_port}")

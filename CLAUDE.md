@@ -78,6 +78,60 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   (the viewport at the moment of failure, failing element scrolled into view and outlined red); report and PDF
   pick it first (pickShots / pick_shots). Existing findings keep their evidence (linking only adds occurrences).
   Stage 1 done 07.12.2026: `supabase/m5.sql` (trigger `projects_reports_locked`, demo reports) ran in Supabase.
+- Milestone 6 (Retest, AI switch, run-finished mail, evidence retention; first of the Should): **approved by the operator on 08.12.2026** (redaction step done as "no saved successful executions", report v3 approved + PDF) on branch
+  `milestone-6`. Plan: `../Reprova/MILESTONE-6-PLAN.md`, approved by the operator on 07.12.2026 with every recommendation
+  in its section 4 (record_retest RPC marks fixed; 3 attempts, all must pass; only verified findings; a different failure
+  stays still_failing, no new finding; a fixed finding that fails again in a normal run only gets an occurrence plus a
+  Projects at risk rule; mail to one fixed test address set in n8n, English, test_run and retest only; repro files of open
+  findings and the reports bucket are never purged; trace only for failed/error; "Fixed since last report" section).
+  Stage 1 done 07.12.2026: `supabase/m6.sql` (same in policies.sql) applied in Supabase. The runner column guard now applies
+  to direct updates only (`current_user = authenticated`); `record_retest(run_id)` is security definer, accepts only a
+  `retest` run that is `done`, touches only `payload.finding_ids` of that project, is idempotent per run, and is the only
+  way a finding becomes `fixed`. Fixture: `python fixtures/demo_targets.py --build 1.4.1-fix` fixes the zero-nights booking
+  bug only. The 40-day-old demo run for retention moved to stage 6.
+  Stage 2 code done 07.12.2026: `retest.py` (class Retest(Executor); repro file read with ast.literal_eval, never run;
+  attempts stop at the first non-pass; output.retest saved on close via Executor._output(), then db.record_retest();
+  the RPC itself writes output.retest.applied on its first call, because runs_runner_update forbids the runner to update a
+  done run; an RPC failure leaves applied empty and the run done). Worker routes retest before the plan check. CLI
+  `python -m reprova_runner retest <run_id>` (queue.claim). Tests: tests/test_retest.py (16); runner 121 passed, 1 skipped.
+  FakeDB.update_if_status mirrors runs_runner_update. Stage 2 done 07.12.2026, live: WEB-02 and API-02 verified High;
+  against build 1.4.1-fix WEB-02 became fixed, API-02 stayed verified with an occurrence.
+  Stage 3 done 07.12.2026: assets/js/retest-logic.js (rules, tested) and retest-dialog.js (shared by findings.js and
+  plan.js; one retest run per project; build required; warns when a finding already failed on that build). Findings:
+  Retest button, multi-select, status line polled every 5s, Retest history, Fixed (Verified). Verify is blocked on a fixed
+  finding. Plan: ↻ Retest (N) and per-finding outcomes. Dashboard: ↻ in Recent runs, "N findings fixed in the last
+  retest". Report: buildSnapshot takes coverage, summary and build from the latest test_run (never a retest) and adds
+  `fixed` (fixedSince the previous approved version); render.js prints "Fixed since last report" only when non-empty.
+  npm test 49/49.
+  Stage 4 done 07.12.2026 (F29): runs.output.ai = on/off; tests/test_ai_switch.py proves 0 webhook calls with the
+  switch off (read once at run start; missing = on). UI: aiOff() in findings-logic.js, aiOffTag() in ui.js, shown in the
+  project header, the Run card and on Findings (row and detail, with "Verify manually" note). The Findings page must
+  select projects.client for this. Demo project with AI off: Demo Support Agent (client "Demo Retail", no plan).
+  Stage 5 code done 07.12.2026 (F30): runner/reprova_runner/notify.py; worker.handle calls notify_run after every
+  test_run/retest (done, error, cancelled), never raises. Payload = counts only (no steps, actual, evidence, contacts or
+  target locations); free text (project, client, build, environment) through Redactor.text, ids/times/link untouched
+  (number patterns would mangle uuids). 10 s timeout, one retry on network error or 5xx. Result stored by the RPC
+  record_notify(run_id, result) (security definer, runner only, closed runs, first call only) in output.notify
+  {sent, error, at}. runner.json: n8n_notify_url (empty = off), app_url (link base). n8n workflow "Reprova ·
+  run-finished (F30)" id 3aXQH9ry8Zv34TOu, path reprova-run-finished, Header Auth = "Reprova webhook secret"; source
+  n8n/run-finished.sdk.js, export n8n/run-finished.json (python n8n/export_run_finished.py; no credentials, recipient
+  RECIPIENT_PLACEHOLDER). The Code node rebuilds subject and HTML itself, escapes everything, drops non-http links,
+  and never reads a recipient from the payload. Tests: tests/test_notify.py (11); runner 136 passed, 1 skipped.
+  Live 07.12.2026: workflow active (Gmail credential and recipient set by the operator in n8n only); ping 200, wrong
+  secret 403; retest d048dd7c sent the email, n8n execution success, output.notify {sent: true}.
+  Stage 6 done 07.12.2026 (F37): web adapter keeps the trace only for failed/error (passed = log + one viewport
+  screenshot). runner/reprova_runner/cleanup.py: run_cleanup(db, dry_run) by finished_at vs client.retention_days
+  (invalid or outside 7..365 -> 30); lists Storage under project/run; keeps *.repro.py of open findings and revisits
+  such runs until the finding closes; marks repro.evidence[].purged_at; RPC record_retention writes
+  output.retention {purged_at, files, bytes, days, kept}. CLI `cleanup [--dry-run]`; loop runs Scheduler (start + 24 h,
+  not in `once`). UI: findings-logic isPurged/allPurged, verifyBlock 'evidence_purged'; plan.js strikes deleted files;
+  pickShots and pdf.pick_shots skip purged shots; render.js labels them.
+  Stage 7 (acceptance) 07.12.2026, results in README "Milestone 6 Definition of Done". Added decision 5:
+  dashboard-logic failedAgain() and risk rule fixed_failed_again (a fixed finding seen by a later test_run;
+  stays fixed, ranked after unreported_severe). Live retention: run 3ba79f34 (Demo Plugin) was moved back 34
+  days and cleaned (23 files). Report v3 of Booking Web approved by the operator 08.12.2026, PDF exported (2 pages);
+  n8n stored the X-QA-Secret header in executions; redaction is Enterprise-only, so since 08.12.2026 both
+  workflows save no successful production executions (the 70 older ones were deleted, 0 left).
   The trigger skips the SQL editor (`app_role() = ''`), so seed files can reset demo reports.
   Stage 2 done 07.12.2026: `assets/js/report-logic.js` (buildSnapshot: verified, non-duplicate, non-execution-error
   findings only, each with evidence and the latest Verify from audit_trail; coverage per methodology; untested cases and

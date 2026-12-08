@@ -6,6 +6,8 @@
   python -m reprova_runner check              sign in, write one heartbeat, ping n8n
   python -m reprova_runner once               process at most one queued job
   python -m reprova_runner run                poll the queue until Ctrl+C
+  python -m reprova_runner retest RUN_ID      process one queued retest now (F31)
+  python -m reprova_runner cleanup [--dry-run]  delete evidence older than each client's retention_days (F37)
   python -m reprova_runner ai-eval            score ai-tests/cases.json against n8n (writes ai-tests.md)
 """
 from __future__ import annotations
@@ -19,6 +21,8 @@ from . import config as cfgmod
 from . import secrets
 from .db import Database
 from .db import SupabaseDatabase
+from .cleanup import Scheduler, run_cleanup
+from .notify import NotifyClient
 from .queue import Queue
 from .triage_client import Prices, TriageClient
 from .worker import handle
@@ -57,6 +61,18 @@ def cmd_check(cfg: cfgmod.Config) -> int:
     return 0
 
 
+def make_notifier(cfg: cfgmod.Config) -> NotifyClient | None:
+    """F30: the run-finished email client, or None when n8n_notify_url is not set."""
+    if not cfg.n8n_notify_url:
+        log.info("run-finished email off (no n8n_notify_url in runner.json)")
+        return None
+    try:
+        return NotifyClient(cfg.n8n_notify_url, secrets.get(secrets.WEBHOOK_SECRET), timeout=10)
+    except Exception as exc:   # no secret: runs go on, without the email
+        log.warning("run-finished email off: %s", exc)
+        return None
+
+
 def secret_report(db: Database) -> dict | None:
     """Names of client credential refs found in the Keychain (F04), shown by Readiness."""
     try:
@@ -80,6 +96,8 @@ def loop(cfg: cfgmod.Config, once: bool) -> int:
     except Exception as exc:   # findings still get saved, as needs_manual_triage
         log.warning("n8n triage webhook not reachable: %s", exc)
     prices = Prices(cfg.ai_input_usd_per_m, cfg.ai_output_usd_per_m)
+    notifier = make_notifier(cfg)
+    retention = None if once else Scheduler(db)   # on start, then every 24 hours (F37)
 
     last_beat = 0.0
     log.info("runner %s started (poll %ss, heartbeat %ss)", cfg.runner_id, cfg.poll_seconds, cfg.heartbeat_seconds)
@@ -88,9 +106,11 @@ def loop(cfg: cfgmod.Config, once: bool) -> int:
         if now - last_beat >= cfg.heartbeat_seconds:
             q.beat(output=secret_report(db))
             last_beat = now
+        if retention:
+            retention.tick()
         job = q.claim_next()
         if job:
-            handle(job, q, cfg.work_dir, triage_client=triage, prices=prices)
+            handle(job, q, cfg.work_dir, triage_client=triage, prices=prices, notifier=notifier, app_url=cfg.app_url)
             q.beat(output=secret_report(db))
             last_beat = time.monotonic()
             if once:
@@ -99,6 +119,31 @@ def loop(cfg: cfgmod.Config, once: bool) -> int:
             log.info("no queued job")
             return 0
         time.sleep(cfg.poll_seconds)
+
+
+def cmd_retest(cfg: cfgmod.Config, run_id: str) -> int:
+    db = SupabaseDatabase(connect(cfg))
+    q = Queue(db, cfg.runner_id)
+    job = q.claim(run_id)
+    if not job or job.get("kind") != "retest":
+        print(f"Run {run_id} is not a queued retest (or another runner took it).")
+        return 1
+    status = handle(job, q, cfg.work_dir, notifier=make_notifier(cfg), app_url=cfg.app_url)
+    run = db.get_run(run_id) or {}
+    print(f"Retest {run_id}: {status}", (run.get("output") or {}).get("retest", {}).get("applied", ""))
+    return 0 if status == "done" else 1
+
+
+def cmd_cleanup(cfg: cfgmod.Config, dry_run: bool) -> int:
+    db = SupabaseDatabase(connect(cfg))
+    report = run_cleanup(db, dry_run=dry_run)
+    for plan in report.runs:
+        print(f"  run {plan.run_id} (finished {plan.finished_at}): {len(plan.delete)} file(s), "
+              f"{plan.bytes / 1024:.0f} KB" + (f", kept {len(plan.kept)} repro file(s)" if plan.kept else ""))
+    print(report.summary())
+    for err in report.errors:
+        print("  ERROR", err)
+    return 1 if report.errors else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -111,6 +156,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check")
     sub.add_parser("once")
     sub.add_parser("run")
+    r = sub.add_parser("retest", help="process one queued retest run now")
+    r.add_argument("run_id")
+    c = sub.add_parser("cleanup", help="delete evidence older than retention_days (F37)")
+    c.add_argument("--dry-run", action="store_true", help="list what would be deleted; change nothing")
     sub.add_parser("ai-eval", help="run ai-tests/cases.json against the n8n triage webhook")
     args = p.parse_args(argv)
 
@@ -127,6 +176,10 @@ def main(argv: list[str] | None = None) -> int:
         from . import ai_eval
         client = TriageClient(cfg.n8n_triage_url, secrets.get(secrets.WEBHOOK_SECRET), timeout=cfg.triage_timeout_seconds)
         return ai_eval.main(client, Prices(cfg.ai_input_usd_per_m, cfg.ai_output_usd_per_m))
+    if args.cmd == "retest":
+        return cmd_retest(cfg, args.run_id)
+    if args.cmd == "cleanup":
+        return cmd_cleanup(cfg, args.dry_run)
     try:
         return loop(cfg, once=args.cmd == "once")
     except KeyboardInterrupt:

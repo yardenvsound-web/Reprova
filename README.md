@@ -70,6 +70,61 @@ python -m reprova_runner check                # sign in, heartbeat, ping n8n
 python -m reprova_runner run                  # keep it running
 ```
 
+## Milestone 6 setup (once)
+- Supabase: run `supabase/m6.sql` (the RPCs `record_retest`, `record_notify`, `record_retention`; same content
+  as in `policies.sql` for a fresh install).
+- n8n: import `n8n/run-finished.json` (or rebuild it from `n8n/run-finished.sdk.js`). On the webhook pick
+  "Reprova webhook secret"; on *Send email* connect a Gmail credential and replace `RECIPIENT_PLACEHOLDER`
+  with the one test address. The recipient lives only in n8n, never in a payload. Activate the workflow.
+- n8n, both workflows (triage and run-finished), *Settings*: **Save successful production executions = Do not
+  save**, failed ones = Save, manual ones = Do not save. n8n would otherwise keep the `X-QA-Secret` header and
+  the caller's IP in every execution; execution-data redaction is Enterprise-only.
+- `runner.json`: `n8n_notify_url` (empty = no email) and `app_url` (the base of the link in the email).
+- Fixed build for the Retest demo: `python fixtures/demo_targets.py --build 1.4.1-fix`.
+
+## Milestone 6 walkthrough
+1. Findings: tick verified findings (or *↻ Retest* in a finding, or *↻ Retest (N)* on Test Plan & Run),
+   name the build, *Queue retest*. One `retest` run per project; with the runner off it waits.
+2. `python -m reprova_runner run` (or `once`, or `retest <run_id>`): each finding's repro file runs up to
+   3 times. All pass ► the finding becomes Fixed; a failure ► it stays open with a new occurrence;
+   no repro file or an engine error ► inconclusive, nothing changes.
+3. Every closed test run or retest sends one email with counts and a link (done, error or cancelled).
+4. Project setup ► *AI triage* off: no finding of that client goes to n8n; the screens say "AI off".
+5. `python -m reprova_runner cleanup --dry-run`, then without `--dry-run`: evidence of runs older than the
+   client's retention (7–365 days, default 30) is deleted; repro files of open findings stay. The runner
+   also does this on start and every 24 hours.
+6. Report ► Edit makes a new draft with *Fixed since last report*.
+
+## Milestone 6 Definition of Done
+Checked on 07.12.2026 (acceptance, stage 7 of `MILESTONE-6-PLAN.md`). **Approved by the operator on 08.12.2026.**
+- [x] Retest from the UI with the runner off: two `retest` runs stayed *queued*, then `once` ran them.
+      API-02 (build 1.4.1-fix) ► still failing, a new occurrence, a `retest_links` entry; WEB-94 (a seeded
+      finding with no repro file) ► inconclusive, unchanged. The fixed path ran live in stage 3: WEB-02 on
+      1.4.1-fix passed 3/3 ► Fixed (run `1a14842e`). `runner/tests/test_retest.py` covers every outcome.
+- [x] AI off (Booking Web, run `7a5ce48f`): `output.ai = off`, AI cost 0, and n8n *triage* shows only the
+      runner's start-up pings, no triage call. The run had no new failure, so the proof that nothing is
+      sent with a new failure is `runner/tests/test_ai_switch.py` (0 calls with 3 failures).
+- [x] One email for each kind: test run (`7a5ce48f`), two retests (`46569601`, `1f38086d`) and a run
+      cancelled while running (`f32e6f08`); each has `output.notify.sent = true`, and n8n's *Send email*
+      succeeded. Wrong secret ► 403. `runner/tests/test_notify.py` covers the payload and failures.
+- [x] Retention: `cleanup --dry-run` listed run `3ba79f34` (Demo Plugin; its dates were moved back 34 days
+      to make it 40 days old for this test, original finish 2026-11-30 22:36 UTC) and changed nothing;
+      the real run deleted its 23 files (19,902 bytes) and wrote `output.retention`; a second run found
+      nothing; the newer run's 26 files and the `reports` bucket (6 files) were untouched. The run screen
+      shows the files struck through, without links. Findings: deleted evidence shows "Deleted by retention
+      policy on <date>" and Verify stays blocked when all of it is gone (checked on a demo finding,
+      then restored). `runner/tests/test_cleanup.py` covers the repro-file rule.
+- [x] Booking Web report v3 has *Fixed since last report* with WEB-02; approved by the operator 08.12.2026,
+      PDF exported (`v3/report-en.pdf`, 2 pages, run done).
+- [x] Projects at risk: "A fixed finding failed again" (decision 5), `tests/web/dashboard.test.js`.
+- [x] Secret scan: the repo (Keychain values compared without printing; only the public anon key; the
+      operator address in the seed SQL since Milestone 1), `n8n/run-finished.json` (no credentials, no
+      address), the run-finished payloads and the email bodies in n8n (counts, client name, environment,
+      link). n8n kept the `X-QA-Secret` header (and the caller's IP) in every execution of both workflows;
+      redaction is Enterprise-only, so since 08.12.2026 both save no successful production executions
+      (checked: a ping to each left no execution); the 70 older executions were deleted (n8n lists 0).
+- [x] Tests: runner 156 passed, 1 skipped; `npm test` 54/54.
+
 ## Milestone 5 setup (once)
 1. **Supabase:** run `supabase/m5.sql` in the SQL editor. It adds the trigger `projects_reports_locked`
    (an approved report version cannot be changed, only its PDF paths) and demo report versions.

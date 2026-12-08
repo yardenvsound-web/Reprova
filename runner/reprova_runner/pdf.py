@@ -79,7 +79,8 @@ def redact_content(content: dict, redactor: Redactor) -> dict:
 def pick_shots(evidence: list[dict], n: int = SHOTS_PER_FINDING) -> list[dict]:
     """The screenshots a report shows: the screen at the moment of failure first, then the full page.
     Same rule as pickShots() in assets/js/report-logic.js."""
-    shots = [e for e in evidence if e.get("kind") == "screenshot"]
+    # F37: a screenshot the retention policy deleted is missing, never a broken image
+    shots = [e for e in evidence if e.get("kind") == "screenshot" and not e.get("purged_at")]
     moment = [e for e in shots if str(e.get("path", "")).endswith("_failure.png")]
     full = [e for e in shots if e not in moment]
     first = moment[:1] + full[:1]

@@ -251,3 +251,68 @@ test('screenshots: the moment of failure first, then the full page (same rule as
   assert.deepEqual(pickShots(ev, 4).map((e) => e.id), ['c', 'b', 'e', 'd']);
   assert.deepEqual(pickShots([ev[1], ev[3]]).map((e) => e.id), ['b', 'd']);
 });
+
+// ---------------------------------------------------------------- Milestone 6: Retest in the report
+const fixedFinding = (over = {}) => finding({
+  id: 'fx', test_case_id: 'WEB-02', triage_status: 'fixed',
+  retest_links: [
+    { run_id: 'rt-1', result: 'still_failing', build: '1.4.0', at: '2026-12-05T10:00:00+00:00' },
+    { run_id: 'rt-2', result: 'passed', build: '1.4.1-fix', at: '2026-12-07T08:00:00+00:00' },
+  ],
+  ...over,
+});
+
+test('Fixed since last report: fixed findings after the previous approved version, never as verified findings', () => {
+  const approvedBefore = { ...project, reports: [{ version: 1, status: 'approved', approved_at: '2026-12-06T00:00:00.000Z' }] };
+  const snap = buildSnapshot(approvedBefore, runs, [...findings, fixedFinding()], CATALOG, NOW);
+  assert.deepEqual(snap.fixed.map((f) => [f.case_id, f.build, f.retest_run_id]), [['WEB-02', '1.4.1-fix', 'rt-2']]);
+  assert.ok(!snap.findings.some((f) => f.id === 'fx'));
+  // fixed before the last approved version: already reported, so not listed again
+  const approvedAfter = { ...project, reports: [{ version: 1, status: 'approved', approved_at: '2026-12-07T09:00:00.000Z' }] };
+  assert.equal(buildSnapshot(approvedAfter, runs, [fixedFinding()], CATALOG, NOW).fixed.length, 0);
+  // no approved version yet: every fixed finding is listed; a draft does not count
+  const draftOnly = { ...project, reports: [{ version: 1, status: 'draft', approved_at: null }] };
+  assert.equal(buildSnapshot(draftOnly, runs, [fixedFinding()], CATALOG, NOW).fixed.length, 1);
+  // a fixed finding with no passed retest (fixed by hand in the past) has no date and is left out
+  assert.equal(buildSnapshot(project, runs, [fixedFinding({ retest_links: [] })], CATALOG, NOW).fixed.length, 0);
+});
+
+test('coverage comes from the latest full test run, not from a later retest', () => {
+  const withRetest = [...runs, { id: 'rt-2', kind: 'retest', status: 'done', plan_version: 2, finished_at: '2026-12-07',
+    build: { version: '1.4.1-fix' }, summary: { passed: 1 }, results: [{ test_case_id: 'WEB-02', state: 'passed' }] }];
+  const snap = buildSnapshot(project, withRetest, findings, CATALOG, NOW);
+  assert.equal(snap.build.version, '1.4.0');
+  assert.deepEqual(snap.summary, { passed: 1, failed: 1, skipped: 1 });
+  assert.ok(snap.untested.some((u) => u.case_id === 'WEB-03' && u.reason === 'skipped'));
+  assert.ok(snap.runs.some((r) => r.id === 'rt-2' && r.kind === 'retest'));   // still listed among the runs
+});
+
+test('template: the Fixed section appears only when there is something to list, in both languages', () => {
+  const snap = buildSnapshot(project, runs, [...findings, fixedFinding()], CATALOG, NOW);
+  const report = { version: 2, status: 'draft', language: 'en', sections: { scope: 'x' }, snapshot: snap };
+  const html = toHTML(renderContent(report));
+  assert.match(html, /id="sec-fixed"/);
+  assert.match(html, /Fixed since last report/);
+  assert.match(html, /1\.4\.1-fix/);
+  assert.match(toHTML(renderContent({ ...report, language: 'he' })), /תוקנו מאז הדו״ח הקודם/);
+  const none = toHTML(renderContent({ ...report, snapshot: { ...snap, fixed: [] } }));
+  assert.doesNotMatch(none, /sec-fixed/);
+});
+
+// ---------------------------------------------------------------- Milestone 6: evidence retention (F37)
+test('a screenshot deleted by retention is missing from the report, and listed as deleted', () => {
+  const ev = [{ id: 'b', kind: 'screenshot', path: 'x/t_W.png' },
+    { id: 'c', kind: 'screenshot', path: 'x/t_W_failure.png', purged_at: '2026-12-07T10:00:00Z' }];
+  assert.deepEqual(pickShots(ev).map((e) => e.id), ['b']);
+  assert.deepEqual(pickShots([ev[1]]), []);
+});
+
+test('snapshot keeps purged_at, and the template marks the file as deleted', () => {
+  const gone = findings.map((f) => (f.test_case_id === 'WEB-02'
+    ? { ...f, repro: { ...f.repro, evidence: [{ id: 'ev1', kind: 'screenshot', path: 'p/r/WEB-02.png', purged_at: NOW }] } } : f));
+  const snapshot = buildSnapshot(project, runs, gone, CATALOG, NOW);
+  const f = snapshot.findings.find((x) => x.case_id === 'WEB-02');
+  assert.deepEqual(f.evidence, [{ id: 'ev1', kind: 'screenshot', path: 'p/r/WEB-02.png', purged_at: NOW }]);
+  const html = toHTML(content({ snapshot }));
+  assert.match(html, /WEB-02\.png.*deleted by retention policy on/s);
+});

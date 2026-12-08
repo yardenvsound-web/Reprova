@@ -5,7 +5,7 @@ import { latestVersion } from './report-logic.js';
 
 export const AWAITING_DAYS = 3;   // rule 3: findings waiting longer than this
 export const PDF_WAIT_HOURS = 1;  // rule 4: a PDF request waiting longer than this
-export const RISK_RULES = ['unreported_severe', 'last_run_error', 'stale_findings', 'pdf_waiting']; // most severe first
+export const RISK_RULES = ['unreported_severe', 'fixed_failed_again', 'last_run_error', 'stale_findings', 'pdf_waiting']; // most severe first
 
 const TEST_KINDS = ['test_run', 'retest'];
 const PENDING_RUN = ['queued', 'running', 'cancel_requested'];
@@ -24,6 +24,20 @@ function approvedFindingIds(project) {
   return ids;
 }
 
+// Milestone 6, decision 5: a finding a Retest proved fixed that a later regular run saw failing again.
+// It stays `fixed` (reopening it is the operator's decision); the runner only added the run to occurrences.
+export function failedAgain(f, runs) {
+  if (f.triage_status !== 'fixed') return false;
+  const passed = (Array.isArray(f.retest_links) ? f.retest_links : []).filter((l) => l && l.result === 'passed');
+  if (!passed.length) return false;
+  const fixedAt = passed.map((l) => String(l.at || '')).sort().pop();
+  const byId = new Map((runs || []).map((r) => [r.id, r]));
+  return (Array.isArray(f.occurrences) ? f.occurrences : []).some((id) => {
+    const r = byId.get(id);
+    return r && r.kind === 'test_run' && Date.parse(r.created_at) > Date.parse(fixedAt);
+  });
+}
+
 function hoursSince(iso, now) {
   const t = Date.parse(iso);
   return Number.isNaN(t) ? 0 : (now - t) / 3600000;
@@ -40,6 +54,10 @@ export function riskReasons(project, runs, findings, now = Date.now()) {
   const severe = mine.filter((f) => f.triage_status === 'verified' && (f.severity === 'critical' || f.severity === 'high')
     && !inReport.has(f.id));
   if (severe.length) out.push({ rule: 'unreported_severe', n: severe.length });
+
+  // 1b. A fixed finding failed again in a later regular run (decision 5).
+  const again = mine.filter((f) => failedAgain(f, myRuns));
+  if (again.length) out.push({ rule: 'fixed_failed_again', n: again.length, finding_id: again[0].id });
 
   // 2. The last test run ended in an execution error.
   const last = myRuns.filter((r) => TEST_KINDS.includes(r.kind))
@@ -72,6 +90,7 @@ export function projectsAtRisk(projects, runs, findings, now = Date.now()) {
 export function riskLink(project, reason) {
   switch (reason.rule) {
     case 'unreported_severe': return `report.html?project=${project.id}`;
+    case 'fixed_failed_again': return reason.n === 1 ? `findings.html?id=${reason.finding_id}` : `findings.html?project=${project.id}&status=fixed`;
     case 'last_run_error': return `plan.html?id=${project.id}&run=${reason.run_id}`;
     case 'stale_findings': return `findings.html?project=${project.id}&status=awaiting`;
     case 'pdf_waiting': return `report.html?project=${project.id}`;

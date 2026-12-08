@@ -72,7 +72,7 @@ def test_failures_become_findings_and_nothing_else_does(tmp_path):
     assert b["occurrences"] == ["run1"] and b["audit_trail"][0]["actor"] == "system"
     # an engine fault is a finding with a code verdict, never an AI one
     assert c["ai_verdict"]["verdict"] == "execution_error" and c["ai_verdict"]["model"] == "code"
-    assert db.rows["run1"]["output"] == {"findings": {"created": 2, "linked": 0}}
+    assert db.rows["run1"]["output"] == {"findings": {"created": 2, "linked": 0}, "ai": "on"}
 
 
 def test_the_same_failure_in_a_second_run_links_to_the_existing_finding(tmp_path):
@@ -84,7 +84,7 @@ def test_the_same_failure_in_a_second_run_links_to_the_existing_finding(tmp_path
     only = next(iter(db.findings.values()))
     assert only["occurrences"] == ["run1", "run2"]
     assert only["run_id"] == "run1"                       # the first run stays the finding's run
-    assert db.rows["run2"]["output"] == {"findings": {"created": 0, "linked": 1}}
+    assert db.rows["run2"]["output"] == {"findings": {"created": 0, "linked": 1}, "ai": "on"}
 
 
 def test_a_linked_finding_keeps_its_status_even_when_rejected(tmp_path):

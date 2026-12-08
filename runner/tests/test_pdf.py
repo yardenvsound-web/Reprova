@@ -204,3 +204,9 @@ def test_pick_shots_puts_the_moment_of_failure_first():
     assert [e["id"] for e in pdf.pick_shots(ev, 4)] == ["c", "b", "e", "d"]
     # older findings have full-page shots only
     assert [e["id"] for e in pdf.pick_shots([ev[1], ev[3]])] == ["b", "d"]
+
+
+def test_pick_shots_skips_screenshots_deleted_by_retention():
+    ev = [{"id": "b", "kind": "screenshot", "path": "x/t_W.png"},
+          {"id": "c", "kind": "screenshot", "path": "x/t_W_failure.png", "purged_at": "2026-12-07T10:00:00Z"}]
+    assert [e["id"] for e in pdf.pick_shots(ev)] == ["b"]

@@ -16,7 +16,8 @@ const SHOTS_PER_FINDING = 2;   // as many as the runner embeds in the PDF
 // The sections, in the order of DESIGN.md. "text" is written by the operator, "data" comes from the snapshot.
 const SECTIONS = [
   { id: 'scope', src: 'text' }, { id: 'exclusions', src: 'text' }, { id: 'summary', src: 'data' },
-  { id: 'coverage', src: 'data' }, { id: 'findings', src: 'data' }, { id: 'clusters', src: 'off' },
+  { id: 'coverage', src: 'data' }, { id: 'findings', src: 'data' }, { id: 'fixed', src: 'data', ifData: true },
+  { id: 'clusters', src: 'off' },
   { id: 'risks', src: 'text' }, { id: 'recommendations', src: 'text' }, { id: 'untested', src: 'data' },
 ];
 
@@ -290,7 +291,10 @@ function renderActions() {
 }
 
 function renderSections() {
-  $('sections').replaceChildren(...SECTIONS.map((s) => {
+  // "Fixed since last report" is listed only when the snapshot has something in it (Milestone 6).
+  const shown = SECTIONS.filter((s) => !s.ifData || (work?.snapshot?.[s.id] || []).length);
+  if (!shown.some((s) => s.id === current)) current = 'scope';
+  $('sections').replaceChildren(...shown.map((s) => {
     const b = el('button', { type: 'button', 'aria-current': String(s.id === current), disabled: s.src === 'off' },
       el('span', {}, t(`rp.sec.${s.id}`)),
       s.src === 'data' ? el('span', { class: 'src' }, t('rp.fromData')) : null,

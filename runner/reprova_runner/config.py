@@ -18,6 +18,8 @@ EXAMPLE = {
     "runner_email": "runner@example.com",
     "runner_id": "runner-mac",
     "n8n_triage_url": "https://mimog.app.n8n.cloud/webhook/reprova-triage",
+    "n8n_notify_url": "https://mimog.app.n8n.cloud/webhook/reprova-run-finished",
+    "app_url": "http://localhost:8080",
     "work_dir": str(Path.home() / "Reprova Work"),
     "poll_seconds": 5,
     "heartbeat_seconds": 30,
@@ -39,6 +41,8 @@ class Config:
     triage_timeout_seconds: float = 120   # n8n retries Gemini up to 3 times (see n8n/build_triage.py)
     ai_input_usd_per_m: float = 0.75      # Gemini 3.7 Flash price until 3.8 is verified
     ai_output_usd_per_m: float = 3.75
+    n8n_notify_url: str = ""              # F30 run-finished email; empty = no email
+    app_url: str = ""                     # base of the link in the email (the run screen)
 
 
 def config_path() -> Path:

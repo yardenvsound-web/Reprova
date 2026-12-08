@@ -43,6 +43,19 @@ class Queue:
         log.info("claimed job %s (%s)", job["id"], job["kind"])
         return job
 
+    def claim(self, run_id: str) -> dict[str, Any] | None:
+        """Claim one queued job by id (python -m reprova_runner retest <run_id>)."""
+        job = self.db.get_run(run_id)
+        if not job or job.get("status") != "queued":
+            return None
+        now = iso(self.clock())
+        ok = self.db.update_if_status(
+            run_id, ["queued"],
+            {"status": "running", "claimed_by": self.runner_id, "claimed_at": now,
+             "heartbeat_at": now, "started_at": now},
+        )
+        return job if ok else None
+
     # -- progress ------------------------------------------------------------
     def beat(self, run_id: str | None = None, output: dict | None = None) -> bool:
         now = iso(self.clock())

@@ -16,13 +16,15 @@
       not_run: 'Not run', runs: 'Runs', cases: 'Cases', methodology: 'Methodology',
       id: 'ID', finding: 'Finding', severity: 'Severity', priority: 'Priority', target: 'Target', seen: 'Seen',
       critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', none: '—',
-      steps: 'Steps to reproduce', expected: 'Expected', actual: 'Actual', evidence: 'Evidence',
+      steps: 'Steps to reproduce', expected: 'Expected', actual: 'Actual', evidence: 'Evidence', purged: 'deleted by retention policy on {date}',
       decision: 'Decision', verified_by: 'Verified by {actor} on {at}', fix_prompt: 'Fix prompt',
       no_findings: 'No verified findings in this version.', none_listed: 'Nothing to list.',
       only_verified: 'Only findings verified by the QA operator are listed as issues. Suspected findings and test-engine faults are not.',
       clusters_na: 'Not available in this version.', reason_skipped: 'Skipped', reason_blocked: 'Blocked',
       reason_not_run: 'Not run', reason_no_cases: 'No test cases', part: 'Part', times: '{n}×',
       page: 'Page', no_snapshot: 'The data for this version has not been built yet.',
+      fixed: 'Fixed since last report', fixed_intro: 'A retest of the original reproduction passed on every attempt, so these findings are fixed. They are no longer open issues.',
+      date_fixed: 'Retested',
     },
     he: {
       title: 'דו״ח QA', client: 'לקוח', product: 'מוצר', version: 'גרסה', build: 'Build',
@@ -34,13 +36,15 @@
       not_run: 'לא רצו', runs: 'הרצות', cases: 'בדיקות', methodology: 'מתודולוגיה',
       id: 'מזהה', finding: 'ממצא', severity: 'חומרה', priority: 'עדיפות', target: 'יעד', seen: 'הופעות',
       critical: 'קריטית', high: 'גבוהה', medium: 'בינונית', low: 'נמוכה', none: '—',
-      steps: 'צעדים לשחזור', expected: 'צפוי', actual: 'בפועל', evidence: 'ראיות',
+      steps: 'צעדים לשחזור', expected: 'צפוי', actual: 'בפועל', evidence: 'ראיות', purged: 'נמחק לפי מדיניות השמירה ב-{date}',
       decision: 'החלטה', verified_by: 'אומת על ידי {actor} ב-{at}', fix_prompt: 'פרומפט לתיקון',
       no_findings: 'אין ממצאים מאומתים בגרסה הזו.', none_listed: 'אין מה לפרט.',
       only_verified: 'רק ממצאים שאומתו על ידי מפעיל ה-QA מופיעים כבעיות. ממצאים חשודים ותקלות של מנוע הבדיקות לא מופיעים.',
       clusters_na: 'לא זמין בגרסה הזו.', reason_skipped: 'דולגה', reason_blocked: 'חסומה',
       reason_not_run: 'לא רצה', reason_no_cases: 'אין בדיקות', part: 'חלק', times: '{n}×',
       page: 'עמוד', no_snapshot: 'הנתונים לגרסה הזו עוד לא נבנו.',
+      fixed: 'תוקנו מאז הדו״ח הקודם', fixed_intro: 'בדיקה חוזרת של השחזור המקורי עברה בכל הניסיונות, ולכן הממצאים האלה תוקנו. הם כבר לא בעיות פתוחות.',
+      date_fixed: 'נבדק שוב',
     },
   };
 
@@ -112,7 +116,7 @@
     const shots = ev.map((e) => images[`${f.id}/${e.id}`]).filter(Boolean)
       .map((src) => `<img class="shot" src="${esc(src)}" alt="">`).join('');
     const evList = ev.length
-      ? `<ul class="evidence">${ev.map((e) => `<li>${ltr(e.id)} · ${esc(e.kind)} · ${ltr(String(e.path).split('/').pop())}</li>`).join('')}</ul>`
+      ? `<ul class="evidence">${ev.map((e) => `<li>${ltr(e.id)} · ${esc(e.kind)} · ${ltr(String(e.path).split('/').pop())}${e.purged_at ? ` · <span class="muted">${esc(fill(t.purged, { date: fmtDate(e.purged_at, lang) }))}</span>` : ''}</li>`).join('')}</ul>`
       : `<p class="muted">${esc(t.none)}</p>`;
     const d = f.decision;
     const decision = d ? esc(fill(t.verified_by, { actor: d.actor, at: fmtDate(d.at, lang) })) + (d.note ? ` — ${auto(d.note)}` : '') : esc(t.none);
@@ -127,6 +131,12 @@
       <h4>${esc(t.decision)}</h4><p>${decision}</p>
       ${prompt}
     </article>`;
+  }
+
+  function fixedBlock(list, t, lang) {
+    return `<p class="muted">${esc(t.fixed_intro)}</p><table><thead><tr><th>${esc(t.id)}</th><th>${esc(t.finding)}</th><th>${esc(t.severity)}</th><th>${esc(t.build)}</th><th>${esc(t.date_fixed)}</th></tr></thead><tbody>${
+      list.map((f) => `<tr><td>${ltr(f.case_id)}</td><td>${auto(f.title)}</td><td>${sevPill(f.severity, t)}</td><td>${ltr(f.build || '')}</td><td>${esc(fmtDate(f.fixed_at, lang))}</td></tr>`).join('')
+    }</tbody></table>`;
   }
 
   function untestedBlock(snap, t) {
@@ -172,6 +182,7 @@
       + section('summary', t.summary, summaryBlock(snap, t))
       + section('coverage', t.coverage, coverageBlock(snap, t))
       + section('findings', t.findings, findingsTable(list, t) + list.map((f) => findingCard(f, t, lang, withPrompt, images)).join(''))
+      + ((snap.fixed || []).length ? section('fixed', t.fixed, fixedBlock(snap.fixed, t, lang)) : '')
       + section('clusters', t.clusters, `<p class="muted">${esc(t.clusters_na)}</p>`)
       + section('risks', t.risks, para(sec.risks, t))
       + section('recommendations', t.recommendations, para(sec.recommendations, t))

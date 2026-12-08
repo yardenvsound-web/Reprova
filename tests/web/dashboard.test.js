@@ -86,3 +86,31 @@ test('each reason opens the screen that fixes it', () => {
   assert.equal(riskLink(p, { rule: 'stale_findings' }), 'findings.html?project=p1&status=awaiting');
   assert.equal(riskLink(p, { rule: 'pdf_waiting' }), 'report.html?project=p1');
 });
+
+// ---------------------------------------------------------------- Milestone 6, decision 5
+import { failedAgain } from '../../assets/js/dashboard-logic.js';
+
+test('a fixed finding that a later regular run saw failing again puts the project at risk', () => {
+  const fixedAt = hoursAgo(5);
+  const fixed = finding({ triage_status: 'fixed', severity: 'medium', occurrences: ['r0', 'rt1'],
+    retest_links: [{ run_id: 'rt1', result: 'passed', at: fixedAt }] });
+  const before = run({ id: 'r0', created_at: hoursAgo(10) });
+  const retest = run({ id: 'rt1', kind: 'retest', created_at: hoursAgo(6) });
+  const later = run({ id: 'r2', created_at: hoursAgo(2) });
+  // only the runs before the fix: fine
+  assert.equal(failedAgain(fixed, [before, retest, later]), false);
+  assert.deepEqual(rules(project(), [before, retest, later], [fixed]), []);
+  // the later run joined the occurrences: at risk, with a link to the finding
+  const again = { ...fixed, occurrences: [...fixed.occurrences, 'r2'] };
+  assert.equal(failedAgain(again, [before, retest, later]), true);
+  const [reason] = riskReasons(project(), [before, retest, later], [again], NOW);
+  assert.equal(reason.rule, 'fixed_failed_again');
+  assert.equal(riskLink(project(), reason), 'findings.html?id=f1');
+  // a still_failing retest or a finding that is not fixed does not count
+  assert.equal(failedAgain({ ...again, triage_status: 'verified' }, [later]), false);
+  assert.equal(failedAgain({ ...again, retest_links: [{ run_id: 'rt1', result: 'still_failing', at: fixedAt }] }, [later]), false);
+  // ranked after unreported Critical/High findings, before an execution error
+  const severe = finding({ id: 'f2' });
+  assert.deepEqual(rules(project(), [before, retest, later, run({ id: 'r3', status: 'error', created_at: hoursAgo(1) })],
+    [again, severe]), ['unreported_severe', 'fixed_failed_again', 'last_run_error']);
+});

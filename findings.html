@@ -46,7 +46,8 @@
 
     <div class="fsplit">
       <section class="box flist" aria-labelledby="list-h">
-        <h2 id="list-h" data-i18n="fd.list">Findings</h2>
+        <div class="row" style="justify-content:space-between"><h2 id="list-h" data-i18n="fd.list">Findings</h2>
+          <button class="btn btn-secondary btn-sm" type="button" id="retest-picked" hidden></button></div>
         <ul class="frows" id="rows" role="listbox" aria-labelledby="list-h"></ul>
         <p class="muted" id="rows-empty" hidden data-i18n="fd.empty">No findings match these filters.</p>
       </section>

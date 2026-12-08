@@ -55,12 +55,13 @@
 
       <div class="stack">
         <section class="box stack" aria-labelledby="run-h">
-          <h2 id="run-h" data-i18n="run.title">Run</h2>
+          <div class="row" style="justify-content:space-between"><h2 id="run-h" data-i18n="run.title" style="margin:0">Run</h2><span id="ai-tag" hidden></span></div>
           <div><div style="font-size:12px;font-weight:600" data-i18n="run.target">Targets in this plan</div>
             <div class="mono" id="run-targets" style="margin-top:4px"></div></div>
           <div class="row">
             <button class="btn btn-primary" type="button" id="run" data-i18n="run.run">Run</button>
             <button class="btn btn-secondary" type="button" id="cancel" data-i18n="run.cancel">Cancel run</button>
+            <button class="btn btn-secondary" type="button" id="retest">↻ Retest</button>
           </div>
           <ul class="checklist" id="run-why"></ul>
         </section>
@@ -70,6 +71,7 @@
           <div class="bar" role="progressbar" aria-labelledby="prog-h" id="prog-bar" aria-valuemin="0"><span id="prog-fill" style="width:0%"></span></div>
           <div class="chips" id="prog-counts"></div>
           <p class="muted" id="prog-note" style="margin:0;font-size:12.5px"></p>
+          <ul class="checklist" id="retest-out" hidden></ul>
           <div><div style="font-size:12px;font-weight:600;margin-bottom:6px" data-i18n="prog.events">Events</div>
             <div class="events" id="events"></div></div>
         </section>

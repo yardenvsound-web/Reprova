@@ -1,5 +1,5 @@
 // F07 Project Setup with F49 Intake and the Readiness checklist. Without ?id: the projects list.
-import { supabase, boot, loadRunner, pill, el, fmtTime, toast, params, t } from './ui.js';
+import { supabase, boot, loadRunner, pill, el, fmtTime, toast, params, t, aiOffTag } from './ui.js';
 import { buildIntake, isOpen, readiness, allReady, requestMessage, validateTargets } from './readiness.js';
 import { currentLang } from './i18n.js';
 
@@ -56,9 +56,16 @@ function fillForm() {
   $('f-retention').value = project.client?.retention_days ?? 30;
 }
 
+// F37: 7 to 365 days; an empty or invalid value means 30 (the runner uses the same rule).
+function retentionValue(raw) {
+  const n = Number(raw);
+  if (!Number.isInteger(n) || raw === '') return 30;
+  return Math.min(365, Math.max(7, n));
+}
+
 function readForm() {
   project.client = { ...project.client, name: $('f-client').value.trim(), ai_enabled: $('f-ai').checked,
-    retention_days: Number($('f-retention').value) || 30 };
+    retention_days: retentionValue($('f-retention').value) };
   project.name = $('f-name').value.trim();
   project.product_type = $('f-type').value;
   project.status = $('f-status').value;
@@ -173,6 +180,9 @@ function renderReadiness() {
 function render() {
   $('crumb-name').textContent = project.name || t('setup.newTitle');
   $('status-tag').textContent = t(`pstatus.${project.status}`);
+  const tag = aiOffTag('ai-tag');
+  tag.hidden = project.client?.ai_enabled !== false;
+  $('ai-tag').replaceWith(tag);
   renderParts();
   renderTestSet();
   renderTargets();
@@ -312,7 +322,7 @@ async function showSetup() {
     project = blankProject();
   }
   fillForm();
-  for (const id of ['f-client', 'f-name', 'f-type', 'f-status', 'f-lang']) {
+  for (const id of ['f-client', 'f-name', 'f-type', 'f-status', 'f-lang', 'f-ai']) {
     $(id).addEventListener('change', () => { readForm(); render(); });
   }
   $('f-name').addEventListener('input', () => { $('crumb-name').textContent = $('f-name').value; });

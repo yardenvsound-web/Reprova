@@ -24,23 +24,44 @@ export function verdictOf(f) {
   return VERDICTS.includes(v) && v !== 'manual' ? v : 'manual';
 }
 
+// F29: the client's AI switch. Missing means on, like the runner reads it.
+export function aiOff(project) {
+  return project?.client?.ai_enabled === false;
+}
+
 export function isExecutionError(f) {
   return verdictOf(f) === 'execution_error';
 }
 
+// F37: a file the retention cleanup deleted keeps its entry, with purged_at.
+export function isPurged(ev) {
+  return Boolean(ev && ev.purged_at);
+}
+
+// Every evidence file of the finding was deleted by the retention policy.
+export function allPurged(f) {
+  const files = Array.isArray(f?.repro?.evidence) ? f.repro.evidence.filter((e) => e && e.path) : [];
+  return files.length > 0 && files.every(isPurged);
+}
+
 // Evidence the operator can open: files kept with the finding, or ids the AI pointed to.
+// Files the retention policy deleted do not count; when all are gone the AI's refs point at nothing.
 export function hasEvidence(f) {
   const files = Array.isArray(f?.repro?.evidence) ? f.repro.evidence.filter((e) => e && e.path) : [];
+  const live = files.filter((e) => !isPurged(e));
+  if (files.length && !live.length) return false;
   const refs = Array.isArray(f?.ai_verdict?.evidence_refs) ? f.ai_verdict.evidence_refs : [];
-  return files.length > 0 || refs.length > 0;
+  return live.length > 0 || refs.length > 0;
 }
 
 // Why Verify is not allowed right now, or null when it is. An engine fault is never a product bug.
 export function verifyBlock(f) {
   if (isExecutionError(f)) return 'execution_error';
-  if (!hasEvidence(f)) return 'no_evidence';
+  if (!hasEvidence(f)) return allPurged(f) ? 'evidence_purged' : 'no_evidence';
   if (!f.severity) return 'no_severity';
   if (f.triage_status === 'verified') return 'already';
+  // A Retest proved the fix; Verify again would quietly undo that. Reject or Defer still work.
+  if (f.triage_status === 'fixed') return 'fixed';
   return null;
 }
 
