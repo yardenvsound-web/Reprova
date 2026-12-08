@@ -138,6 +138,11 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   parts; draftSections; version rules) and `report-template/` (report.html, report.css, render.js). render.js is a
   classic script (no import/export) with the en/he strings inside, so the same file runs in a page, in Playwright from
   file:// and in node --test. `toHTML(content, {images})` is pure; with fix prompts off the prompt is never built.
+- Demo prep (after Milestone 6, branch `web-step-timeout`, 08.12.2026; demo on 18.12, plan `../Reprova/DEMO-PLAN.md`):
+  Web adapter steps may carry `timeout_ms` (500-60000; default 4 s, goto 8 s); a bad value is an execution error.
+  assert_text now waits for the element, then re-reads its text until it contains the value or the wait ends
+  (element never there = error, text never matches = failed). Needed for Hostly's demo sign-in (5-8 s).
+  Tests: `runner/tests/test_web_timeout.py`. Hint text in i18n `f.stepsHint.web_playwright`.
 - Decisions taken with the operator for Milestone 2 (not spelled out in the spec):
   1. The runner reports which client `secret_refs` exist in the Keychain (names only) on its
      heartbeat row, in `runs.output`; Readiness reads it. Runner offline means "not checked".
