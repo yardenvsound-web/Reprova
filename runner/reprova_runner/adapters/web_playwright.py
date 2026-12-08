@@ -7,6 +7,11 @@ Case steps:
   {"action": "click", "selector": "button[type=submit]"}
   {"action": "assert_text", "selector": "#message", "contains": "Please enter"}
 
+Any step may carry "timeout_ms" (500-60000): how long that step waits, for a slow page such as a sign-in
+that redirects. Without it a step waits step_timeout_ms (4 s) and goto waits 8 s. assert_text waits until
+the element exists and then until its text contains the value (it re-reads the text while the page loads);
+an element that never appears is an execution error, text that never matches is a failure.
+
 When a case fails or errors, two screenshots are kept:
   <case>_failure.png  the screen at the moment of failure: the element of the failing step is scrolled
                       into view and outlined in red (when it exists). The report shows this one first.
@@ -23,6 +28,8 @@ from ..results import now_iso
 from .base import TestAdapter
 
 # Navigation errors that mean "the environment is not there", not "the product is wrong".
+MIN_STEP_MS, MAX_STEP_MS = 500, 60000
+GOTO_TIMEOUT_MS = 8000
 UNREACHABLE = ("ERR_CONNECTION_REFUSED", "ERR_NAME_NOT_RESOLVED", "ERR_CONNECTION_TIMED_OUT",
                "ERR_ADDRESS_UNREACHABLE", "ERR_BLOCKED_BY_ADMINISTRATOR", "ERR_INTERNET_DISCONNECTED")
 
@@ -78,20 +85,21 @@ class WebPlaywrightAdapter(TestAdapter):
             for step in case.get("steps", []):
                 op = step.get("action")
                 focus = step.get("selector")
+                wait = step_timeout(step, GOTO_TIMEOUT_MS if op == "goto" else self.step_timeout_ms)
                 if op == "goto":
                     url = self.base_url + step.get("path", "/")
                     lines.append(f"goto {url}")
-                    page.goto(url, wait_until="domcontentloaded", timeout=8000)
+                    page.goto(url, wait_until="domcontentloaded", timeout=wait)
                 elif op == "fill":
                     value = self.secret(step["secret"]) if step.get("secret") else str(step.get("value", ""))
                     lines.append(f"fill {step['selector']} = {value}")   # redacted before upload (F05)
-                    page.locator(step["selector"]).fill(value)
+                    page.locator(step["selector"]).fill(value, timeout=wait)
                 elif op == "click":
                     lines.append(f"click {step['selector']}")
-                    page.locator(step["selector"]).click()
+                    page.locator(step["selector"]).click(timeout=wait)
                 elif op == "assert_text":
-                    text = page.locator(step["selector"]).inner_text()
                     expected = expected or f"{step['selector']} contains {step['contains']!r}"
+                    text = self._wait_for_text(page, step["selector"], step["contains"], wait)
                     lines.append(f"assert_text {step['selector']} contains {step['contains']!r}: got {text!r}")
                     if step["contains"] not in text:
                         raise AssertionError(f"Expected {step['contains']!r} in {step['selector']}, got {text!r}")
@@ -153,6 +161,20 @@ class WebPlaywrightAdapter(TestAdapter):
                            finished_at=now_iso(), evidence=evidence)
 
     @staticmethod
+    def _wait_for_text(page, selector, contains, wait_ms):
+        """The element's text once it contains `contains`, or its last text when wait_ms runs out.
+        An element that never appears raises (an execution error, not a product failure)."""
+        loc = page.locator(selector)
+        deadline = perf_counter() + wait_ms / 1000
+        loc.wait_for(state="attached", timeout=wait_ms)
+        while True:
+            text = loc.inner_text(timeout=1000)   # the element is there: reading its text is quick
+            left = (deadline - perf_counter()) * 1000
+            if contains in text or left <= 0:
+                return text
+            page.wait_for_timeout(min(200, left))
+
+    @staticmethod
     def _show(page, selector):
         """Scroll the failing step's element into view and outline it. Missing element: leave the screen as is."""
         if not selector:
@@ -174,3 +196,13 @@ class WebPlaywrightAdapter(TestAdapter):
             except Exception:
                 pass
         self._browser = self._pw = None
+
+
+def step_timeout(step: dict[str, Any], default_ms: int) -> int:
+    """The step's own wait in ms, or default_ms. A bad value is the test's problem (an execution error)."""
+    value = step.get("timeout_ms")
+    if value is None:
+        return default_ms
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not MIN_STEP_MS <= value <= MAX_STEP_MS:
+        raise ValueError(f"timeout_ms must be a number from {MIN_STEP_MS} to {MAX_STEP_MS}, got {value!r}")
+    return int(value)

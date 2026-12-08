@@ -222,7 +222,7 @@
   "f.expected": "תוצאה צפויה",
   "f.method": "מתודולוגיה",
   "f.steps": "צעדים (JSON)",
-  "f.stepsHint.web_playwright": "Web: goto {path} · fill {selector, value או secret} · click {selector} · assert_text {selector, contains}",
+  "f.stepsHint.web_playwright": "Web: goto {path} · fill {selector, value או secret} · click {selector} · assert_text {selector, contains} · לכל צעד: timeout_ms (500–60000, לעמודים איטיים)",
   "f.stepsHint.api_pytest": "API: בקשה אחת {method: GET, path, expected_status, assert_json, auth: <ref>}",
   "f.stepsHint.desktop_plugin": "Desktop/Plugin (ב-sandbox, שום דבר לא מותקן על ה-Mac): pkg_sha256 · pkg_signed · pkg_gatekeeper · payload_contains {paths} · install · assert_exists / assert_absent {paths} · make_files {dir, files} · snapshot / assert_unchanged {dir} · run {path, args} · assert_exit {code} · assert_output {contains} · assert_deterministic {times} · assert_duration {max_ms}. נתיבים: {root} {home} {work}",
   "case.err.json": "הצעדים צריכים להיות רשימת JSON: {msg}",
