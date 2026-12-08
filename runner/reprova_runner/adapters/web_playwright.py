@@ -34,13 +34,56 @@ UNREACHABLE = ("ERR_CONNECTION_REFUSED", "ERR_NAME_NOT_RESOLVED", "ERR_CONNECTIO
                "ERR_ADDRESS_UNREACHABLE", "ERR_BLOCKED_BY_ADMINISTRATOR", "ERR_INTERNET_DISCONNECTED")
 
 
+class _SharedBrowser:
+    """One Playwright and one Chromium for every Web target of a run.
+
+    Playwright's sync API allows a single instance per thread, so a second Web target that started its
+    own failed with "Sync API inside the asyncio loop". Each target takes the browser in
+    validate_configuration and gives it back in cleanup; the last one closes it. Every case still gets
+    its own browser context, so cookies and storage never pass between cases or targets.
+    """
+
+    def __init__(self):
+        self.pw = None
+        self.browser = None
+        self.users = 0
+
+    def acquire(self):
+        if self.browser is None:
+            from playwright.sync_api import sync_playwright
+            pw = sync_playwright().start()
+            try:
+                self.browser = pw.chromium.launch(headless=True)
+            except Exception:
+                pw.stop()
+                raise
+            self.pw = pw
+        self.users += 1
+        return self.browser
+
+    def release(self):
+        if self.users == 0:
+            return
+        self.users -= 1
+        if self.users == 0:
+            for closer in (getattr(self.browser, "close", None), getattr(self.pw, "stop", None)):
+                try:
+                    if closer:
+                        closer()
+                except Exception:
+                    pass
+            self.browser = self.pw = None
+
+
+_SHARED = _SharedBrowser()
+
+
 class WebPlaywrightAdapter(TestAdapter):
     name = "web_playwright"
     step_timeout_ms = 4000
 
     def __init__(self, target, ctx):
         super().__init__(target, ctx)
-        self._pw = None
         self._browser = None
 
     @property
@@ -53,11 +96,8 @@ class WebPlaywrightAdapter(TestAdapter):
         except httpx.HTTPError as exc:
             return f"Environment unreachable: {type(exc).__name__} for {self.base_url}"
         try:
-            from playwright.sync_api import sync_playwright
-            self._pw = sync_playwright().start()
-            self._browser = self._pw.chromium.launch(headless=True)
+            self._browser = _SHARED.acquire()
         except Exception as exc:  # missing browser is our setup problem: reported as error per case
-            self.cleanup()
             self._setup_error = f"Playwright could not start: {exc}"[:400]
         return None
 
@@ -189,13 +229,9 @@ class WebPlaywrightAdapter(TestAdapter):
             pass
 
     def cleanup(self):
-        for closer in (getattr(self._browser, "close", None), getattr(self._pw, "stop", None)):
-            try:
-                if closer:
-                    closer()
-            except Exception:
-                pass
-        self._browser = self._pw = None
+        if self._browser is not None:
+            self._browser = None
+            _SHARED.release()
 
 
 def step_timeout(step: dict[str, Any], default_ms: int) -> int:

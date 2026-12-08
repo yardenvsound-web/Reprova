@@ -127,3 +127,29 @@ def test_web_failure_keeps_the_screen_at_the_moment_of_failure(web_server, tmp_p
     assert not any(p.endswith("_trace.zip") for p in paths if "WEB-01" in p or "WEB-03" in p)
     assert any(p.endswith("t-web_WEB-02_trace.zip") for p in paths)
     assert any(p.endswith("t-web_WEB-04_trace.zip") for p in paths)
+
+
+@pytest.mark.skipif(not chromium_available(), reason="Playwright Chromium is not installed")
+def test_two_web_targets_in_one_run_share_one_browser(web_server, tmp_path):
+    """A project with two Web targets (like a landing site and its app): every case runs, none fails to
+    start Playwright, and the shared browser is closed when the run ends."""
+    from reprova_runner.adapters import web_playwright
+
+    def web_case(cid, tid):
+        return {"id": cid, "target_id": tid, "adapter": "web_playwright", "selected": True, "title": cid,
+                "steps": [{"action": "goto", "path": "/"},
+                          {"action": "assert_text", "selector": "h1", "contains": "Demo Bookings"}]}
+
+    plan = {"version": 1, "status": "approved",
+            "cases": [web_case("A-01", "t-a"), web_case("B-01", "t-b"), web_case("A-02", "t-a")]}
+    db = FakeDB([{"id": "hb", "kind": "runner_heartbeat", "status": "running", "claimed_by": "r", "created_at": "0"},
+                 {"id": "run", "kind": "test_run", "status": "queued", "project_id": "p", "plan_version": 1,
+                  "created_at": "1"}])
+    db.projects["p"] = {"id": "p", "budget": {"max_minutes": 5, "repro_attempts": 0}, "test_plan": plan,
+                        "targets": [{"id": tid, "kind": "web", "access_mode": "black_box", "location": web_server,
+                                     "secret_refs": []} for tid in ("t-a", "t-b")]}
+    q = Queue(db, "r")
+    handle(q.claim_next(), q, str(tmp_path), secret_lookup=lambda pid, r: None)
+    states = {r["test_case_id"]: r["state"] for r in db.rows["run"]["results"]}
+    assert states == {"A-01": "passed", "B-01": "passed", "A-02": "passed"}
+    assert web_playwright._SHARED.users == 0 and web_playwright._SHARED.browser is None
