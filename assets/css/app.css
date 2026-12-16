@@ -276,28 +276,75 @@ a.kpi { text-decoration: none; color: inherit; display: block; }
 .risk-list .risk-more { font-size: 12px; }
 @media (max-width: 768px) { .risk-list li { flex-wrap: wrap; row-gap: 4px; } .risk-list .risk-name { min-width: 0; flex: 1; } .risk-list .risk-why { flex-basis: 100%; order: 3; } }
 
-/* project flow bar: project menu + steps (operator decision 17.12.2026) */
-.flowbar { background: var(--white); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 32px; padding: 12px 24px; flex-wrap: wrap; }
+/* project flow bar: project menu + steps (operator decision 17.12.2026).
+   Apple-style pass: a translucent sticky layer that content scrolls under, feedback on press,
+   progress that fills toward the next step, and quiet fallbacks for reduced motion/transparency. */
+:root { --flowbar-h: 0px; --ease-out: cubic-bezier(.22, 1, .36, 1); }
+.flowbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 32px; padding: 12px 24px; flex-wrap: wrap;
+  background: rgba(255, 255, 255, .72); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid var(--line); transition: box-shadow 200ms ease, border-color 200ms ease; }
+/* scroll edge: a soft shadow only once content actually runs under the bar */
+.flowbar.is-stuck { border-bottom-color: transparent; box-shadow: 0 1px 0 rgba(8,1,38,.06), 0 8px 24px -12px rgba(8,1,38,.18); }
+.rnav { top: calc(var(--flowbar-h) + 16px); }
+
 .flow-pick { display: inline-flex; }
-.flow-select { min-width: 220px; height: 40px; border: 1px solid var(--line-strong); border-radius: 10px; font: 600 14px var(--sans); color: var(--navy); cursor: pointer;
+.flow-select { min-width: 220px; height: 40px; border: 1px solid var(--line-strong); border-radius: 12px; font: 600 14px var(--sans); letter-spacing: -.01em; color: var(--navy); cursor: pointer;
   /* own chevron with room around it, instead of the browser arrow pressed to the edge */
   appearance: none; -webkit-appearance: none; padding-block: 0; padding-inline: 14px 44px;
-  background: var(--subtle) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235B5F7A' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 16px center; }
+  background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235B5F7A' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 16px center;
+  box-shadow: var(--sh1); transition: transform 100ms ease-out, border-color 150ms ease, box-shadow 150ms ease; }
 :root[dir="rtl"] .flow-select { background-position: left 16px center; }
+.flow-select:hover { border-color: #B7BFDB; }
+.flow-select:active { transform: scale(.98); }
 .flow-select:focus { outline: none; border-color: var(--blue-600); box-shadow: 0 0 0 4px rgba(37,99,235,.14); }
 .flow-hint { font-size: 13px; }
+
 .flow-nav { flex: 1; min-width: 420px; max-width: 760px; }
 .flow-steps { list-style: none; margin: 0; padding: 0; display: flex; }
 .flow-step { flex: 1; position: relative; text-align: center; }
-/* the connecting line, from this circle to the next one */
-.flow-step:not(:last-child)::after { content: ""; position: absolute; top: 15px; inset-inline-start: calc(50% + 20px); width: calc(100% - 40px); height: 2px; background: var(--line-strong); }
-.flow-step.done:not(:last-child)::after { background: var(--pass-dot); }
-.flow-step > a, .flow-step > span { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; color: var(--muted); padding: 0 6px; border-radius: 10px; }
-.flow-step > span[aria-disabled="true"] { opacity: .55; }
-.flow-num { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--line-strong); background: var(--white); font-weight: 700; font-size: 13px; color: var(--muted); }
-.flow-word { font-size: 13px; font-weight: 600; }
-.flow-done { font-size: 11px; font-weight: 600; color: var(--pass-text); }
+/* connector from this circle to the next: a track, and a fill that grows toward the next step */
+.flow-step:not(:last-child)::before, .flow-step:not(:last-child)::after { content: ""; position: absolute; top: 17px; inset-inline-start: calc(50% + 24px); width: calc(100% - 48px); height: 2px; border-radius: 2px; }
+.flow-step:not(:last-child)::before { background: var(--line-strong); }
+.flow-step:not(:last-child)::after { background: var(--pass-dot); transform: scaleX(0); transform-origin: left center; transition: transform 450ms var(--ease-out); }
+:root[dir="rtl"] .flow-step:not(:last-child)::after { transform-origin: right center; }
+.flow-step.done:not(:last-child)::after { transform: scaleX(1); }
+
+.flow-step > a, .flow-step > span { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; color: var(--muted);
+  padding: 2px 10px 4px; border-radius: 12px; -webkit-tap-highlight-color: transparent; transition: background-color 150ms ease; }
+.flow-step > a:hover { background: var(--subtle); }
+.flow-step > a:focus-visible { outline: none; }
+.flow-step > a:focus-visible .flow-num { box-shadow: 0 0 0 4px rgba(37,99,235,.28); }
+.flow-step > span[aria-disabled="true"] { opacity: .5; cursor: default; }
+
+.flow-num { position: relative; z-index: 1; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  border: 2px solid var(--line-strong); background: var(--white); font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted);
+  transition: transform 100ms ease-out, background-color 250ms ease, border-color 250ms ease, color 250ms ease, box-shadow 250ms ease; }
+/* feedback lives on the press, and it is instant */
+.flow-step > a:active .flow-num { transform: scale(.92); }
+/* the number gives way to the check: the check grows in from the center, the number shrinks out */
+.flow-n, .flow-num svg { transition: transform 300ms var(--ease-out), opacity 200ms ease; }
+.flow-num svg { position: absolute; inset: 0; margin: auto; }
+.flow-step:not(.done) .flow-num svg { transform: scale(.4); opacity: 0; }
+.flow-step.done .flow-n { transform: scale(.4); opacity: 0; }
+
+.flow-word { font-size: 13px; font-weight: 600; letter-spacing: -.01em; transition: color 150ms ease; }
+.flow-done { font-size: 11px; font-weight: 600; letter-spacing: .01em; color: var(--pass-text); }
+.flow-step > a:hover .flow-word { color: var(--navy); }
 .flow-step.done .flow-num { background: var(--pass-bg); border-color: var(--pass-dot); color: var(--pass-text); }
-.flow-step.current .flow-num { background: var(--grad); border-color: transparent; color: #fff; box-shadow: var(--glow); }
-.flow-step.current .flow-word { color: var(--blue-700); }
-.flow-step > a:hover .flow-word { color: var(--blue-700); text-decoration: underline; }
+.flow-step.current .flow-num { background: var(--grad); border-color: transparent; color: #fff; box-shadow: var(--glow), 0 0 0 4px rgba(124,58,237,.12); }
+.flow-step.current .flow-word, .flow-step.current > a:hover .flow-word { color: var(--blue-700); }
+
+@media (prefers-reduced-motion: reduce) {
+  .flowbar, .flow-select, .flow-step > a, .flow-num, .flow-word { transition: none; }
+  .flow-n, .flow-num svg { transition: opacity 200ms ease; transform: none !important; }
+  .flow-step:not(:last-child)::after { transition: opacity 200ms ease; transform: scaleX(1); opacity: 0; }
+  .flow-step.done:not(:last-child)::after { opacity: 1; }
+  .flow-select:active, .flow-step > a:active .flow-num { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .flowbar { background: var(--white); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .flowbar { background: var(--white); backdrop-filter: none; border-bottom: 1px solid var(--navy); }
+  .flow-num, .flow-select { border-color: var(--navy); }
+}
