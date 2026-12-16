@@ -501,5 +501,17 @@
   "fd.block.evidence_purged": "כדי לאשר צריך ראיות, וכל הראיות של הממצא הזה נמחקו לפי מדיניות השמירה.",
   "f.retentionHint": "בין 7 ל-365 ימים. ראיות של הרצות ישנות יותר נמחקות. קובצי repro של ממצאים פתוחים נשמרים.",
   "risk.fixed_failed_again": "{n} ממצאים שתוקנו נכשלו שוב בהרצה מאוחרת יותר",
-  "risk.fixed_failed_againOne": "ממצא שתוקן נכשל שוב בהרצה מאוחרת יותר"
+  "risk.fixed_failed_againOne": "ממצא שתוקן נכשל שוב בהרצה מאוחרת יותר",
+  "flow.label": "פרויקט",
+  "flow.all": "כל הפרויקטים",
+  "flow.new": "פרויקט חדש",
+  "flow.noClient": "בלי לקוח",
+  "flow.hint": "בחרו פרויקט כדי לעבור על השלבים שלו: הקמה, Test plan, ממצאים, דו״ח.",
+  "flow.stepsLabel": "שלבי הפרויקט",
+  "flow.done": "הושלם",
+  "flow.step.setup": "הקמה",
+  "flow.step.plan": "Test plan",
+  "flow.step.findings": "ממצאים",
+  "flow.step.report": "דו״ח",
+  "flow.loading": "טוען…"
 }

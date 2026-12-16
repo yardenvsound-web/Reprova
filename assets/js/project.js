@@ -2,6 +2,7 @@
 import { supabase, boot, loadRunner, pill, el, fmtTime, toast, params, t, aiOffTag } from './ui.js';
 import { buildIntake, isOpen, readiness, allReady, requestMessage, validateTargets } from './readiness.js';
 import { currentLang } from './i18n.js';
+import { initFlowBar, refreshFlow } from './flowbar.js';
 
 const PARTS = ['gui', 'e2e', 'api', 'auth', 'engine', 'install', 'performance', 'audio'];
 const $ = (id) => document.getElementById(id);
@@ -308,6 +309,7 @@ async function save() {
   if (!project.id) { window.location.replace(`project.html?id=${res.data.id}`); return; }
   project = res.data;
   render();
+  refreshFlow();
 }
 
 // ---------------------------------------------------------------- boot
@@ -343,6 +345,8 @@ async function showSetup() {
 
 session = await boot();
 if (session) {
-  if (params.get('id') || params.get('new')) await showSetup();
+  const id = params.get('id') || '';
+  initFlowBar({ page: 'project', step: id || params.get('new') ? 'setup' : null, projectId: id, isNew: !id && Boolean(params.get('new')) });
+  if (id || params.get('new')) await showSetup();
   else { await showList(); loadRunner(); document.addEventListener('langchange', showList); }
 }

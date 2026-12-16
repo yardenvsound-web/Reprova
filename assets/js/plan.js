@@ -4,6 +4,7 @@ import { aiOff } from './findings-logic.js';
 import { readiness, allReady, ADAPTER_FOR_KIND } from './readiness.js';
 import { canRetest, busyIds } from './retest-logic.js';
 import { openRetest } from './retest-dialog.js';
+import { initFlowBar } from './flowbar.js';
 
 const $ = (id) => document.getElementById(id);
 const STATES = ['passed', 'failed', 'error', 'blocked', 'skipped', 'flaky'];
@@ -339,6 +340,7 @@ async function refreshRuns() {
 
 session = await boot();
 if (session) {
+  initFlowBar({ page: 'plan', step: 'plan', projectId: params.get('id') || '' });
   try {
     catalog = (await (await fetch('catalog/methodologies.json')).json()).methodologies;
     await loadProject();

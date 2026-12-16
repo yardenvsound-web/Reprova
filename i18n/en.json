@@ -501,5 +501,17 @@
   "fd.block.evidence_purged": "Verify needs evidence, and all of this finding's evidence was deleted by the retention policy.",
   "f.retentionHint": "7 to 365 days. Evidence of older runs is deleted; repro files of open findings are kept.",
   "risk.fixed_failed_again": "{n} fixed findings failed again in a later run",
-  "risk.fixed_failed_againOne": "A fixed finding failed again in a later run"
+  "risk.fixed_failed_againOne": "A fixed finding failed again in a later run",
+  "flow.label": "Project",
+  "flow.all": "All projects",
+  "flow.new": "New project",
+  "flow.noClient": "No client",
+  "flow.hint": "Pick a project to walk its steps: Setup, Test plan, Findings, Report.",
+  "flow.stepsLabel": "Project steps",
+  "flow.done": "Done",
+  "flow.step.setup": "Setup",
+  "flow.step.plan": "Test plan",
+  "flow.step.findings": "Findings",
+  "flow.step.report": "Report",
+  "flow.loading": "Loading…"
 }

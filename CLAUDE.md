@@ -151,6 +151,13 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   value or label}, `assert_no_text` {selector, contains} (reads once when the element exists, so put an
   assert_text first that proves the content loaded) and `viewport` {width, height: 200-4000}. A bad viewport
   is an execution error. Tests: `runner/tests/test_web_select_viewport.py`.
+- Project flow (operator decision 17.12.2026, branch `project-flow`, before the demo): a bar under the top bar on
+  every screen with a project menu (grouped by client, "All projects") and steps Setup -> Test plan -> Findings ->
+  Report (DESIGN.md "ניווט בין המסכים"). Rules in `assets/js/flow-logic.js` (tests/web/flow.test.js), DOM in
+  `assets/js/flowbar.js`. A step gets a check when done (setup: status not `setup`; plan: a done test_run;
+  findings: a done test_run and nothing awaiting; report: latest version approved). With a project chosen, the top
+  nav Projects/Findings/Reports open that project; the Dashboard stays global and alone remembers the last choice
+  (localStorage `reprova-project`); every other screen shows what its URL names.
 - Decisions taken with the operator for Milestone 2 (not spelled out in the spec):
   1. The runner reports which client `secret_refs` exist in the Keychain (names only) on its
      heartbeat row, in `runs.output`; Readiness reads it. Runner offline means "not checked".
