@@ -275,3 +275,29 @@ a.kpi { text-decoration: none; color: inherit; display: block; }
 .risk-list .risk-why a { color: inherit; }
 .risk-list .risk-more { font-size: 12px; }
 @media (max-width: 768px) { .risk-list li { flex-wrap: wrap; row-gap: 4px; } .risk-list .risk-name { min-width: 0; flex: 1; } .risk-list .risk-why { flex-basis: 100%; order: 3; } }
+
+/* project flow bar: project menu + steps (operator decision 17.12.2026) */
+.flowbar { background: var(--white); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 32px; padding: 12px 24px; flex-wrap: wrap; }
+.flow-pick { display: inline-flex; }
+.flow-select { min-width: 220px; height: 40px; border: 1px solid var(--line-strong); border-radius: 10px; font: 600 14px var(--sans); color: var(--navy); cursor: pointer;
+  /* own chevron with room around it, instead of the browser arrow pressed to the edge */
+  appearance: none; -webkit-appearance: none; padding-block: 0; padding-inline: 14px 44px;
+  background: var(--subtle) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235B5F7A' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 16px center; }
+:root[dir="rtl"] .flow-select { background-position: left 16px center; }
+.flow-select:focus { outline: none; border-color: var(--blue-600); box-shadow: 0 0 0 4px rgba(37,99,235,.14); }
+.flow-hint { font-size: 13px; }
+.flow-nav { flex: 1; min-width: 420px; max-width: 760px; }
+.flow-steps { list-style: none; margin: 0; padding: 0; display: flex; }
+.flow-step { flex: 1; position: relative; text-align: center; }
+/* the connecting line, from this circle to the next one */
+.flow-step:not(:last-child)::after { content: ""; position: absolute; top: 15px; inset-inline-start: calc(50% + 20px); width: calc(100% - 40px); height: 2px; background: var(--line-strong); }
+.flow-step.done:not(:last-child)::after { background: var(--pass-dot); }
+.flow-step > a, .flow-step > span { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; color: var(--muted); padding: 0 6px; border-radius: 10px; }
+.flow-step > span[aria-disabled="true"] { opacity: .55; }
+.flow-num { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--line-strong); background: var(--white); font-weight: 700; font-size: 13px; color: var(--muted); }
+.flow-word { font-size: 13px; font-weight: 600; }
+.flow-done { font-size: 11px; font-weight: 600; color: var(--pass-text); }
+.flow-step.done .flow-num { background: var(--pass-bg); border-color: var(--pass-dot); color: var(--pass-text); }
+.flow-step.current .flow-num { background: var(--grad); border-color: transparent; color: #fff; box-shadow: var(--glow); }
+.flow-step.current .flow-word { color: var(--blue-700); }
+.flow-step > a:hover .flow-word { color: var(--blue-700); text-decoration: underline; }

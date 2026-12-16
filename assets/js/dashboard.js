@@ -5,6 +5,7 @@ import { REFRESH_SECONDS } from './config.js';
 import { awaitingSummary, AWAITING } from './findings-logic.js';
 import { reportsAwaiting, projectsAtRisk, riskLink, RISK_RULES } from './dashboard-logic.js';
 import { lastRetestFixed } from './retest-logic.js';
+import { initFlowBar } from './flowbar.js';
 
 async function loadCards() {
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
@@ -114,6 +115,7 @@ async function refresh() {
 }
 
 if (await boot()) {
+  initFlowBar({ page: 'dashboard' });
   document.addEventListener('langchange', refresh);
   await refresh();
   setInterval(refresh, REFRESH_SECONDS * 1000);

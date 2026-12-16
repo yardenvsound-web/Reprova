@@ -7,6 +7,7 @@ import {
   approveBlock, approvePatch, replaceVersion, exportBlock, renderContent, pdfRunFor, pdfUpdates, pdfState,
   pickShots,
 } from './report-logic.js';
+import { initFlowBar, refreshFlow } from './flowbar.js';
 
 const $ = (id) => document.getElementById(id);
 const SIGNED_URL_SECONDS = 300;
@@ -182,6 +183,7 @@ async function doApprove() {
     work = structuredClone(next);
     dirty = false;
     renderAll();
+    refreshFlow();
   }
 }
 
@@ -432,6 +434,7 @@ function wire() {
 async function main() {
   session = await boot();
   if (!session) return;
+  initFlowBar({ page: 'report', step: 'report', projectId: params.get('project') || '' });
   runner = await loadRunner();
   if (!params.get('project')) { await showList(); return; }
   $('report-view').hidden = false;

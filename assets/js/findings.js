@@ -10,6 +10,7 @@ import {
   retestBlock, canRetest, openRetests, retestHistory, passedRetest, latestRetestFor, retestState, resultFor,
 } from './retest-logic.js';
 import { openRetest } from './retest-dialog.js';
+import { initFlowBar, setFlowProject, refreshFlow } from './flowbar.js';
 
 const $ = (id) => document.getElementById(id);
 const SIGNED_URL_SECONDS = 300;
@@ -116,6 +117,7 @@ async function save(f, patch, okMsg) {
     findings = findings.map((x) => (x.id === f.id ? data[0] : x));
     toast(okMsg);
     render();
+    refreshFlow();
     return true;
   } finally {
     busy = false;
@@ -153,6 +155,7 @@ function onFilter() {
     status: $('f-status').value, severity: $('f-severity').value };
   renderList();
   syncUrl();
+  setFlowProject(filters.project);
 }
 
 // ---------------------------------------------------------------- list
@@ -467,12 +470,13 @@ async function refreshAll() {
 
 session = await boot();
 if (session) {
+  initFlowBar({ page: 'findings', step: 'findings', projectId: filters.project });
   for (const id of ['f-project', 'f-verdict', 'f-status', 'f-severity']) $(id).addEventListener('change', onFilter);
   $('f-q').addEventListener('input', onFilter);
   $('filters').addEventListener('submit', (e) => e.preventDefault());
   $('f-clear').addEventListener('click', () => {
     filters = { q: '', project: '', verdict: '', status: '', severity: '' };
-    renderFilters(); renderList(); syncUrl();
+    renderFilters(); renderList(); syncUrl(); setFlowProject('');
   });
   $('act-form').addEventListener('submit', submitAction);
   $('retest-picked').addEventListener('click', () => {
