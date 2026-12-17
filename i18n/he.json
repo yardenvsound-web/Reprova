@@ -513,5 +513,14 @@
   "flow.step.plan": "Test plan",
   "flow.step.findings": "ממצאים",
   "flow.step.report": "דו״ח",
-  "flow.loading": "טוען…"
+  "flow.loading": "טוען…",
+  "cc.kicker": "QA Command Center",
+  "cc.ringTitle": "תוצאות · 30 הימים האחרונים",
+  "cc.passRate": "עברו",
+  "cc.trendTitle": "אחוז הצלחה ליום · 30 הימים האחרונים",
+  "cc.ringLabel": "{rate} מתוך {n} מקרי הבדיקה שהורצו עברו ב-30 הימים האחרונים",
+  "cc.noRuns": "אין הרצת בדיקות שהסתיימה ב-30 הימים האחרונים.",
+  "cc.trendNote": "{days} ימים עם הרצות · אחרון {rate} ({date})",
+  "cc.trendLabel": "אחוז הצלחה ליום ב-30 הימים האחרונים. {days} ימים עם הרצות, אחרון {rate}.",
+  "cc.cases": "{n} מקרים"
 }

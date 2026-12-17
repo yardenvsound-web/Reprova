@@ -348,3 +348,82 @@ a.kpi { text-decoration: none; color: inherit; display: block; }
   .flowbar { background: var(--white); backdrop-filter: none; border-bottom: 1px solid var(--navy); }
   .flow-num, .flow-select { border-color: var(--navy); }
 }
+
+/* Dashboard Command Center (operator request 17.12.2026): the dark greeting strip in the style of the
+   Reprova key visual (deep navy, violet and cyan glow), with the 30-day results ring and the pass-rate
+   trend from real runs. Status colors keep the style guide; every result is color + icon + word. */
+.hero.cc { position: relative; overflow: hidden; isolation: isolate; display: grid; gap: 18px; align-items: stretch;
+  grid-template-columns: minmax(260px, 1.1fr) minmax(300px, 1fr) minmax(320px, 1.25fr); padding: 26px 28px;
+  background: linear-gradient(135deg, #07041F 0%, #120B3D 45%, #1B1257 75%, #0D1240 100%);
+  box-shadow: 0 18px 40px -18px rgba(37, 18, 120, .55); }
+.cc-glow { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(520px 260px at 12% 0%, rgba(168, 85, 247, .38), transparent 70%),
+    radial-gradient(420px 260px at 92% 110%, rgba(34, 211, 238, .26), transparent 70%),
+    radial-gradient(380px 220px at 62% -20%, rgba(59, 130, 246, .28), transparent 70%); }
+.cc-intro { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.cc-kicker { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+  background: linear-gradient(90deg, #C4B5FD, #67E8F9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero.cc h1 { font-size: 30px; line-height: 1.1; letter-spacing: -.025em; }
+.hero.cc #dash-summary { margin: 0; color: #D9D6F5; opacity: 1; font-size: 13.5px; }
+.hero.cc #last-seen { margin: 0; color: #A5A1D6; opacity: 1; }
+.cc-intro .btn { margin-top: auto; }
+
+/* glass panels on the dark surface */
+.cc-panel { margin: 0; min-width: 0; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+  background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+  border: 1px solid rgba(255,255,255,.12); box-shadow: inset 0 1px 0 rgba(255,255,255,.10);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.cc-h { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #B9B4EA; }
+
+/* results ring */
+.cc-ring-body { display: flex; align-items: center; gap: 18px; flex: 1; }
+.cc-ring-chart { position: relative; width: 132px; height: 132px; flex: none; }
+#cc-ring { width: 100%; height: 100%; overflow: visible; }
+.cc-track { fill: none; stroke: rgba(255,255,255,.10); stroke-width: 11; }
+.cc-seg { fill: none; stroke-width: 11; stroke-linecap: butt; }
+.cc-seg.seg-passed { stroke: #2DD4BF; filter: drop-shadow(0 0 6px rgba(45, 212, 191, .55)); }
+.cc-seg.seg-failed { stroke: var(--conf-dot); }
+.cc-seg.seg-flaky  { stroke: var(--flaky-dot); }
+.cc-seg.seg-error  { stroke: #94A3B8; }
+.cc-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.cc-big { font-size: 28px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+.cc-small { font-size: 11px; color: #B9B4EA; margin-top: 4px; }
+.cc-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; min-width: 0; flex: 1; }
+.cc-li { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: #E7E5FB; }
+.cc-li svg { flex: none; opacity: .9; }
+.cc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.cc-li.seg-passed .cc-dot { background: #2DD4BF; box-shadow: 0 0 8px rgba(45,212,191,.7); } .cc-li.seg-passed svg { color: #5EEAD4; }
+.cc-li.seg-failed .cc-dot { background: var(--conf-dot); } .cc-li.seg-failed svg { color: #FCA5A5; }
+.cc-li.seg-flaky  .cc-dot { background: var(--flaky-dot); } .cc-li.seg-flaky svg { color: #F9A8D4; }
+.cc-li.seg-error  .cc-dot { background: #94A3B8; } .cc-li.seg-error svg { color: #CBD5E1; }
+.cc-word { flex: 1; min-width: 0; }
+.cc-num { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cc-empty { font-size: 12px; color: #B9B4EA; }
+
+/* pass-rate trend: always oldest -> newest, left to right, also in Hebrew */
+#cc-trend { width: 100%; height: auto; flex: 1; min-height: 110px; overflow: visible; direction: ltr; }
+.cc-grid { stroke: rgba(255,255,255,.10); stroke-width: 1; stroke-dasharray: 2 4; }
+.cc-axis { fill: #8E89C4; font: 600 8px var(--sans); }
+.cc-area { fill: url(#cc-area); }
+.cc-line { fill: none; stroke: url(#cc-line); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(139, 92, 246, .75)); }
+.cc-pt { fill: #C4B5FD; }
+.cc-pt-last { fill: #fff; stroke: #22D3EE; stroke-width: 2; filter: drop-shadow(0 0 6px rgba(34, 211, 238, .9)); }
+.cc-note { margin: 0; font-size: 12px; color: #B9B4EA; }
+
+/* first render only: the ring sweeps in, the line draws itself */
+@keyframes cc-sweep { from { stroke-dasharray: 0 400; } }
+@keyframes cc-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes cc-fade { from { opacity: 0; } }
+.cc-intro-anim .cc-seg { animation: cc-sweep 900ms cubic-bezier(.22, 1, .36, 1) both; }
+.cc-intro-anim .cc-line { stroke-dasharray: 1; animation: cc-draw 1100ms cubic-bezier(.22, 1, .36, 1) both; }
+.cc-intro-anim .cc-area, .cc-intro-anim .cc-pt { animation: cc-fade 600ms ease 500ms both; }
+
+@media (max-width: 1200px) { .hero.cc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .cc-intro { grid-column: 1 / -1; } .cc-intro .btn { margin-top: 8px; } }
+@media (max-width: 768px) { .hero.cc { grid-template-columns: minmax(0, 1fr); padding: 20px; } }
+@media (prefers-reduced-motion: reduce) {
+  .cc-intro-anim .cc-seg, .cc-intro-anim .cc-line, .cc-intro-anim .cc-area, .cc-intro-anim .cc-pt { animation: none; }
+}
+@media (prefers-reduced-transparency: reduce) { .cc-panel { background: #1A1450; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-contrast: more) { .cc-panel { background: #0B0638; border-color: #fff; } .cc-glow { display: none; } }

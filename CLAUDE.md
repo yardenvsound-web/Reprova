@@ -158,6 +158,12 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
   findings: a done test_run and nothing awaiting; report: latest version approved). With a project chosen, the top
   nav Projects/Findings/Reports open that project; the Dashboard stays global and alone remembers the last choice
   (localStorage `reprova-project`); every other screen shows what its URL names.
+- Dashboard Command Center (operator request 17.12.2026, branch `dashboard-command-center`): the dark greeting strip
+  restyled after the Reprova key visual (navy, violet/cyan glow, glass panels; CSS only, no photo), with the 30-day
+  results ring from DESIGN.md (Passed, Failed, Flaky, Execution error; "Suspected" in the old spec is a finding
+  verdict, runs have no such field) and a pass-rate-per-day line. Data: finished `test_run` runs only (no retests;
+  blocked/skipped not counted; a day without runs is a gap, not 0%). Rules in `assets/js/command-logic.js`
+  (tests/web/command.test.js), drawing in dashboard.js. Ring and line animate once, on the first render.
 - Decisions taken with the operator for Milestone 2 (not spelled out in the spec):
   1. The runner reports which client `secret_refs` exist in the Keychain (names only) on its
      heartbeat row, in `runs.output`; Readiness reads it. Runner offline means "not checked".
