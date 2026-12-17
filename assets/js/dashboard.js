@@ -1,11 +1,103 @@
 // F06 Dashboard: Clients, Active projects, Runs, Findings and Reports cards, Projects at risk,
 // Recent runs, runner status.
-import { supabase, boot, loadRunner, pill, el, fmtTime, t } from './ui.js';
+import { supabase, boot, loadRunner, pill, el, icon, fmtTime, t } from './ui.js';
 import { REFRESH_SECONDS } from './config.js';
 import { awaitingSummary, AWAITING } from './findings-logic.js';
 import { reportsAwaiting, projectsAtRisk, riskLink, RISK_RULES } from './dashboard-logic.js';
 import { lastRetestFixed } from './retest-logic.js';
 import { initFlowBar } from './flowbar.js';
+import { resultTotals, dailyRates, ringArcs, trendPoints, pathFrom, pct, RESULT_KEYS } from './command-logic.js';
+import { currentLang } from './i18n.js';
+
+// ---------------------------------------------------------------- Command Center (ring + trend)
+const SVG = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs = {}, ...children) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) node.setAttribute(k, v);
+  for (const c of children) if (c) node.append(c);
+  return node;
+}
+// The ring and the line draw in once, on the first render; refreshes and language changes repaint quietly.
+function introOnce(svg) {
+  svg.classList.toggle('cc-intro-anim', !svg.dataset.seen);
+  svg.dataset.seen = '1';
+}
+const RESULT_ICON = { passed: 'check', failed: 'alert', flaky: 'wave', error: 'zap' };
+
+function renderRing(totals) {
+  const svg = document.getElementById('cc-ring');
+  const R = 48;
+  const C = 2 * Math.PI * R;
+  const GAP = 2.5; // a hairline between segments, so neighbours read as separate results
+  const arcs = ringArcs(totals);
+  svg.replaceChildren(
+    svgEl('circle', { class: 'cc-track', cx: 60, cy: 60, r: R }),
+    ...arcs.map((a) => svgEl('circle', {
+      class: `cc-seg seg-${a.key}`, cx: 60, cy: 60, r: R,
+      'stroke-dasharray': `${Math.max(a.length * C - (arcs.length > 1 ? GAP : 0), 0.01)} ${C}`,
+      'stroke-dashoffset': -a.offset * C,
+      transform: 'rotate(-90 60 60)',
+    })),
+  );
+  introOnce(svg);
+  svg.setAttribute('aria-label', totals.executed
+    ? t('cc.ringLabel', { rate: pct(totals.rate), n: totals.executed }) : t('cc.noRuns'));
+  document.getElementById('cc-rate').textContent = pct(totals.rate);
+  // legend: color + icon + word + number, for every result (also the ones at 0)
+  const legend = document.getElementById('cc-legend');
+  legend.replaceChildren(...RESULT_KEYS.map((k) => el('li', { class: `cc-li seg-${k}` },
+    el('span', { class: 'cc-dot', 'aria-hidden': 'true' }), icon(RESULT_ICON[k], 13),
+    el('span', { class: 'cc-word' }, t(`state.${k}`)),
+    el('span', { class: 'cc-num' }, String(totals[k])))));
+  if (!totals.executed) legend.append(el('li', { class: 'cc-empty' }, t('cc.noRuns')));
+}
+
+function fmtDay(date) {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(currentLang() === 'he' ? 'he-IL' : 'en-GB', { day: 'numeric', month: 'short' });
+}
+
+function renderTrend(days) {
+  const svg = document.getElementById('cc-trend');
+  const W = 320; const H = 120; const PAD = 8;
+  const pts = trendPoints(days, W, H, PAD);
+  const y = (rate) => PAD + (1 - rate) * (H - 2 * PAD);
+  const defs = svgEl('defs', {},
+    svgEl('linearGradient', { id: 'cc-line', x1: 0, x2: 1, y1: 0, y2: 0 },
+      svgEl('stop', { offset: '0%', 'stop-color': '#A78BFA' }), svgEl('stop', { offset: '100%', 'stop-color': '#22D3EE' })),
+    svgEl('linearGradient', { id: 'cc-area', x1: 0, x2: 0, y1: 0, y2: 1 },
+      svgEl('stop', { offset: '0%', 'stop-color': '#8B5CF6', 'stop-opacity': '.35' }), svgEl('stop', { offset: '100%', 'stop-color': '#8B5CF6', 'stop-opacity': '0' })));
+  const grid = [1, 0.5, 0].map((r) => svgEl('g', {},
+    svgEl('line', { class: 'cc-grid', x1: PAD, x2: W - PAD, y1: y(r), y2: y(r) }),
+    svgEl('text', { class: 'cc-axis', x: W - PAD, y: y(r) - 3, 'text-anchor': 'end' }, document.createTextNode(`${r * 100}%`))));
+  const parts = [defs, ...grid];
+  if (pts.length > 1) {
+    const line = pathFrom(pts);
+    parts.push(svgEl('path', { class: 'cc-area', d: `${line} L${pts.at(-1).x} ${H - PAD} L${pts[0].x} ${H - PAD} Z` }));
+    parts.push(svgEl('path', { class: 'cc-line', d: line, pathLength: 1 }));
+  }
+  pts.forEach((p, i) => {
+    const last = i === pts.length - 1;
+    parts.push(svgEl('circle', { class: last ? 'cc-pt cc-pt-last' : 'cc-pt', cx: p.x, cy: p.y, r: last ? 4 : 2.5 },
+      svgEl('title', {}, document.createTextNode(`${fmtDay(p.date)}: ${pct(p.rate)}`))));
+  });
+  svg.replaceChildren(...parts);
+  introOnce(svg);
+  const latest = pts.at(-1);
+  const note = latest ? t('cc.trendNote', { days: pts.length, rate: pct(latest.rate), date: fmtDay(latest.date) }) : t('cc.noRuns');
+  document.getElementById('cc-trend-note').textContent = note;
+  svg.setAttribute('aria-label', latest ? t('cc.trendLabel', { days: pts.length, rate: pct(latest.rate) }) : t('cc.noRuns'));
+}
+
+async function loadCommand() {
+  const since = new Date(Date.now() - 31 * 24 * 3600 * 1000).toISOString();
+  const { data, error } = await supabase.from('runs')
+    .select('kind, status, summary, finished_at, created_at')
+    .eq('kind', 'test_run').eq('status', 'done').gte('created_at', since).limit(2000);
+  const runs = error ? [] : data;
+  renderRing(resultTotals(runs));
+  renderTrend(dailyRates(runs));
+}
 
 async function loadCards() {
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
@@ -111,7 +203,7 @@ async function refresh() {
   const runner = await loadRunner();
   document.getElementById('last-seen').textContent =
     runner.heartbeat_at ? t('dash.lastSeen', { when: fmtTime(runner.heartbeat_at, { dateStyle: 'short', timeStyle: 'medium' }) }) : '';
-  await Promise.all([loadCards(), loadRuns()]);
+  await Promise.all([loadCards(), loadRuns(), loadCommand()]);
 }
 
 if (await boot()) {

@@ -27,13 +27,32 @@
   </header>
 
   <main>
-    <section class="hero row" style="justify-content:space-between">
-      <div>
-        <h1 data-i18n="dash.greeting">Welcome back</h1>
+    <!-- Command Center: the dark greeting strip, with the 30-day results ring and the pass-rate trend
+         drawn from real runs (operator request 17.12.2026) -->
+    <section class="hero cc" aria-labelledby="cc-title">
+      <div class="cc-glow" aria-hidden="true"></div>
+      <div class="cc-intro">
+        <p class="cc-kicker" data-i18n="cc.kicker">QA Command Center</p>
+        <h1 id="cc-title" data-i18n="dash.greeting">Welcome back</h1>
         <p id="dash-summary"></p>
-        <p class="mono" id="last-seen" style="margin-top:6px"></p>
+        <p class="mono" id="last-seen"></p>
+        <a class="btn btn-primary" href="project.html?new=1" data-i18n="dash.newProject">+ New Project</a>
       </div>
-      <a class="btn btn-primary" href="project.html?new=1" data-i18n="dash.newProject">+ New Project</a>
+      <figure class="cc-panel cc-ring">
+        <figcaption class="cc-h" data-i18n="cc.ringTitle">Results · last 30 days</figcaption>
+        <div class="cc-ring-body">
+          <div class="cc-ring-chart">
+            <svg id="cc-ring" viewBox="0 0 120 120" role="img"></svg>
+            <div class="cc-ring-center" aria-hidden="true"><span class="cc-big" id="cc-rate">–</span><span class="cc-small" data-i18n="cc.passRate">pass rate</span></div>
+          </div>
+          <ul class="cc-legend" id="cc-legend"></ul>
+        </div>
+      </figure>
+      <figure class="cc-panel cc-trend">
+        <figcaption class="cc-h" data-i18n="cc.trendTitle">Pass rate per day · last 30 days</figcaption>
+        <svg id="cc-trend" viewBox="0 0 320 120" role="img"></svg>
+        <p class="cc-note" id="cc-trend-note"></p>
+      </figure>
     </section>
 
     <section class="grid cols-5" aria-label="Totals">

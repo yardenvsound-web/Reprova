@@ -513,5 +513,14 @@
   "flow.step.plan": "Test plan",
   "flow.step.findings": "Findings",
   "flow.step.report": "Report",
-  "flow.loading": "Loading…"
+  "flow.loading": "Loading…",
+  "cc.kicker": "QA Command Center",
+  "cc.ringTitle": "Results · last 30 days",
+  "cc.passRate": "pass rate",
+  "cc.trendTitle": "Pass rate per day · last 30 days",
+  "cc.ringLabel": "{rate} of {n} executed cases passed in the last 30 days",
+  "cc.noRuns": "No finished test run in the last 30 days.",
+  "cc.trendNote": "{days} days with runs · latest {rate} ({date})",
+  "cc.trendLabel": "Pass rate per day over the last 30 days. {days} days with runs, latest {rate}.",
+  "cc.cases": "{n} cases"
 }
