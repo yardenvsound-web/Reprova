@@ -23,8 +23,10 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
 - Milestone 2 (Web and API test plan end to end): **approved by the operator on 01.12.2026.**
 - Milestone 3 (Desktop/Plugin test plan end to end): **approved by the operator on 01.12.2026** after a
   run from the UI (10 passed, 3 failed, 1 error, 1 skipped, as planned). Steps and the DoD are in `README.md`.
-- n8n moved to the instance `mimog.app.n8n.cloud` on 01.12.2026 (the operator's choice); the triage workflow
-  was recreated there from `n8n/triage.json`. Milestone 4 builds on it.
+- n8n moved to the instance `mimog.app.n8n.cloud` on 01.12.2026; that trial expired (gone by 19.12.2026). On 20.12.2026
+  both workflows were imported into the new trial instance `neonlamb.app.n8n.cloud` (trial ends ~03.01.2027).
+  Import replaces the webhook path with a random id: set it back to `reprova-triage` / `reprova-run-finished`.
+  Copy the webhook secret without a trailing newline, or the right secret gets 403.
 - Milestone 4 (finding verification): **approved by the operator and merged to `main` (#3) on 07.12.2026.** Plan: `../Reprova/MILESTONE-4-PLAN.md`.
   Stage 1 (data) done: `supabase/m4.sql` (index + demo findings in every status and verdict, ids `*-9x`,
   fingerprints `demo-fp-*`, so real runs never link to them). Runner RLS + column guard already existed since M1.
@@ -194,8 +196,8 @@ If code and spec disagree, stop and ask. Never invent a requirement that is not 
 ## Live services
 - Supabase project `reprova` (ref `wnqxqtbmadoetwwyceun`, eu-central-1). Users:
   operator (`app_metadata.role = admin`) and runner (`role = runner`).
-- n8n Cloud instance `mimog.app.n8n.cloud`, workflow "Reprova · triage (walking skeleton)", webhook path
-  `reprova-triage`, Header Auth `X-QA-Secret` (credential "Reprova webhook secret").
+- n8n Cloud instance `neonlamb.app.n8n.cloud`, workflows "Reprova · triage (triage_v1)" (webhook path
+  `reprova-triage`) and "Reprova · run-finished (F30)" (`reprova-run-finished`), Header Auth `X-QA-Secret` (credential "Reprova webhook secret").
 - Site: GitHub Pages from `main` / root.
 
 ## Run and test

@@ -34,9 +34,9 @@ Run it again after every change to `n8n/prompts/triage_v1.md`, `triage_schema.js
 
 <!-- results:start -->
 
-**Last run:** 2026-12-07 09:00 UTC · prompt `triage_v1` · model `see n8n`
+**Last run:** 2026-12-20 10:45 UTC · prompt `triage_v1` · model `see n8n`
 
-**Score: 12 / 12 = 100%** (meets the 80% bar) · **AI cost: $0.0430** (under $1.00)
+**Score: 12 / 12 = 100%** (meets the 80% bar) · **AI cost: $0.0440** (under $1.00)
 
 | # | Case | Expected | Model said | After rules | Result | Note |
 |---|---|---|---|---|---|---|

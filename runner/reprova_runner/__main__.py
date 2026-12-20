@@ -24,17 +24,23 @@ from .db import SupabaseDatabase
 from .cleanup import Scheduler, run_cleanup
 from .notify import NotifyClient
 from .queue import Queue
+from .resilience import Recovery
 from .triage_client import Prices, TriageClient
 from .worker import handle
 
 log = logging.getLogger("reprova_runner")
 
 
+def sign_in(client, cfg: cfgmod.Config) -> None:
+    """Sign in (again) on the same client; the client then sends the new token on every request."""
+    client.auth.sign_in_with_password({"email": cfg.runner_email, "password": secrets.get(secrets.RUNNER_PASSWORD)})
+
+
 def connect(cfg: cfgmod.Config):
     from supabase import create_client
 
     client = create_client(cfg.supabase_url, cfg.supabase_anon_key)
-    client.auth.sign_in_with_password({"email": cfg.runner_email, "password": secrets.get(secrets.RUNNER_PASSWORD)})
+    sign_in(client, cfg)
     session = client.auth.get_session()
     role = (session.user.app_metadata or {}).get("role") if session and session.user else None
     if role != "runner":
@@ -101,7 +107,11 @@ def loop(cfg: cfgmod.Config, once: bool) -> int:
 
     last_beat = 0.0
     log.info("runner %s started (poll %ss, heartbeat %ss)", cfg.runner_id, cfg.poll_seconds, cfg.heartbeat_seconds)
-    while True:
+    recovery = Recovery(lambda: sign_in(client, cfg))
+
+    def step() -> bool:
+        """One poll; True when a job was handled."""
+        nonlocal last_beat
         now = time.monotonic()
         if now - last_beat >= cfg.heartbeat_seconds:
             q.beat(output=secret_report(db))
@@ -109,16 +119,22 @@ def loop(cfg: cfgmod.Config, once: bool) -> int:
         if retention:
             retention.tick()
         job = q.claim_next()
-        if job:
-            handle(job, q, cfg.work_dir, triage_client=triage, prices=prices, notifier=notifier, app_url=cfg.app_url)
-            q.beat(output=secret_report(db))
-            last_beat = time.monotonic()
-            if once:
+        if not job:
+            return False
+        handle(job, q, cfg.work_dir, triage_client=triage, prices=prices, notifier=notifier, app_url=cfg.app_url)
+        q.beat(output=secret_report(db))
+        last_beat = time.monotonic()
+        return True
+
+    while True:
+        if once:   # a one-off run reports errors instead of waiting them out
+            if step():
                 return 0
-        elif once:
             log.info("no queued job")
             return 0
-        time.sleep(cfg.poll_seconds)
+        ran, _ = recovery.run(step)
+        if ran:   # after a transient error Recovery has already waited
+            time.sleep(cfg.poll_seconds)
 
 
 def cmd_retest(cfg: cfgmod.Config, run_id: str) -> int:
